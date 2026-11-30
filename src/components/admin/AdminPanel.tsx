@@ -793,8 +793,15 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
                 style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}
               >
                 <div>
-                  <label style={{ display: 'block', marginBottom: 6, fontSize: 14 }}>Email</label>
+                  <label
+                    htmlFor="admin-email"
+                    style={{ display: 'block', marginBottom: 6, fontSize: 14 }}
+                  >
+                    Email
+                  </label>
                   <input
+                    id="admin-email"
+                    name="email"
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -803,10 +810,15 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', marginBottom: 6, fontSize: 14 }}>
+                  <label
+                    htmlFor="admin-password"
+                    style={{ display: 'block', marginBottom: 6, fontSize: 14 }}
+                  >
                     Password
                   </label>
                   <input
+                    id="admin-password"
+                    name="password"
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -851,8 +863,15 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
               style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}
             >
               <div>
-                <label style={{ display: 'block', marginBottom: 6, fontSize: 14 }}>Email</label>
+                <label
+                  htmlFor="admin-email"
+                  style={{ display: 'block', marginBottom: 6, fontSize: 14 }}
+                >
+                  Email
+                </label>
                 <input
+                  id="admin-email"
+                  name="email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -861,8 +880,15 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
                 />
               </div>
               <div>
-                <label style={{ display: 'block', marginBottom: 6, fontSize: 14 }}>Password</label>
+                <label
+                  htmlFor="admin-password"
+                  style={{ display: 'block', marginBottom: 6, fontSize: 14 }}
+                >
+                  Password
+                </label>
                 <input
+                  id="admin-password"
+                  name="password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

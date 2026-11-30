@@ -49,7 +49,9 @@ export function AdminLayout({
         </div>
       </aside>
 
-      <main className="admin-content">{children}</main>
+      <main id="content" className="admin-content">
+        {children}
+      </main>
 
       {open && (
         <div className="admin-drawer-overlay" onClick={() => setOpen(false)}>
