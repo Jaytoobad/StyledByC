@@ -115,6 +115,8 @@ export function AdminBookings(props: AdminBookingsProps) {
               Search bookings
             </label>
             <input
+              id="admin-bookings-search"
+              name="search"
               aria-label="Search name, email, phone or ref"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -123,6 +125,8 @@ export function AdminBookings(props: AdminBookingsProps) {
             />
           </div>
           <select
+            id="admin-bookings-status-filter"
+            name="statusFilter"
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -139,6 +143,8 @@ export function AdminBookings(props: AdminBookingsProps) {
             <option value="expired">Expired</option>
           </select>
           <select
+            id="admin-bookings-payment-filter"
+            name="paymentFilter"
             aria-label="Filter by payment"
             value={paymentFilter}
             onChange={(e) => setPaymentFilter(e.target.value)}
@@ -149,6 +155,8 @@ export function AdminBookings(props: AdminBookingsProps) {
             <option value="unpaid">Unpaid</option>
           </select>
           <select
+            id="admin-bookings-sort"
+            name="sort"
             aria-label="Sort bookings"
             value={sort}
             onChange={(e) => setSort(e.target.value)}
@@ -354,6 +362,8 @@ export function AdminBookings(props: AdminBookingsProps) {
           </div>
           <div className="admin-page-controls">
             <select
+              id="admin-bookings-page-size"
+              name="pageSize"
               aria-label="Bookings per page"
               value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value))}

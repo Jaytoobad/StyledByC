@@ -276,11 +276,14 @@ export function AdminServices(props: AdminServicesProps) {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 10 }}>
             <div>
               <label
+                htmlFor="service-form-id"
                 style={{ display: 'block', fontSize: 12, color: 'var(--sb-grey)', marginBottom: 4 }}
               >
                 Service ID
               </label>
               <input
+                id="service-form-id"
+                name="id"
                 value={serviceForm.id}
                 onChange={(e) => setServiceForm({ ...serviceForm, id: e.target.value })}
                 placeholder="e.g. brow-shaping-blade"
@@ -289,11 +292,14 @@ export function AdminServices(props: AdminServicesProps) {
             </div>
             <div>
               <label
+                htmlFor="service-form-name"
                 style={{ display: 'block', fontSize: 12, color: 'var(--sb-grey)', marginBottom: 4 }}
               >
                 Name
               </label>
               <input
+                id="service-form-name"
+                name="name"
                 value={serviceForm.name}
                 onChange={(e) => setServiceForm({ ...serviceForm, name: e.target.value })}
                 className="admin-input"
@@ -309,11 +315,14 @@ export function AdminServices(props: AdminServicesProps) {
             </div>
             <div>
               <label
+                htmlFor="service-form-description"
                 style={{ display: 'block', fontSize: 12, color: 'var(--sb-grey)', marginBottom: 4 }}
               >
                 Description
               </label>
               <textarea
+                id="service-form-description"
+                name="description"
                 value={serviceForm.description}
                 onChange={(e) => setServiceForm({ ...serviceForm, description: e.target.value })}
                 rows={2}
@@ -323,6 +332,7 @@ export function AdminServices(props: AdminServicesProps) {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div>
                 <label
+                  htmlFor="service-form-price"
                   style={{
                     display: 'block',
                     fontSize: 12,
@@ -333,6 +343,8 @@ export function AdminServices(props: AdminServicesProps) {
                   Price (GH₵)
                 </label>
                 <input
+                  id="service-form-price"
+                  name="price"
                   type="number"
                   value={serviceForm.price}
                   onChange={(e) =>
@@ -343,6 +355,7 @@ export function AdminServices(props: AdminServicesProps) {
               </div>
               <div>
                 <label
+                  htmlFor="service-form-duration"
                   style={{
                     display: 'block',
                     fontSize: 12,
@@ -353,6 +366,8 @@ export function AdminServices(props: AdminServicesProps) {
                   Duration (min)
                 </label>
                 <input
+                  id="service-form-duration"
+                  name="duration"
                   type="number"
                   value={serviceForm.duration}
                   onChange={(e) =>
@@ -399,11 +414,14 @@ export function AdminServices(props: AdminServicesProps) {
             </div>
             <div>
               <label
+                htmlFor="service-form-image"
                 style={{ display: 'block', fontSize: 12, color: 'var(--sb-grey)', marginBottom: 4 }}
               >
                 Image path
               </label>
               <input
+                id="service-form-image"
+                name="image"
                 value={serviceForm.image}
                 onChange={(e) => setServiceForm({ ...serviceForm, image: e.target.value })}
                 placeholder="/images/.../01.jpg"
@@ -462,11 +480,14 @@ export function AdminServices(props: AdminServicesProps) {
             </div>
             <div>
               <label
+                htmlFor="service-form-sort-order"
                 style={{ display: 'block', fontSize: 12, color: 'var(--sb-grey)', marginBottom: 4 }}
               >
                 Display order
               </label>
               <input
+                id="service-form-sort-order"
+                name="sortOrder"
                 type="number"
                 value={serviceForm.sortOrder}
                 onChange={(e) =>

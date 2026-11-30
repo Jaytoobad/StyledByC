@@ -50,6 +50,8 @@ export function AdminCustomers({ bookings }: AdminCustomersProps) {
       <h2 style={{ margin: 0, fontSize: 18, fontFamily: 'var(--sb-serif)' }}>Customers</h2>
       <div style={{ marginTop: 12 }}>
         <input
+          id="admin-customers-search"
+          name="search"
           aria-label="Search customers"
           value={q}
           onChange={(e) => {
