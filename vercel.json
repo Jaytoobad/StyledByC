@@ -23,7 +23,7 @@
         { "key": "X-DNS-Prefetch-Control", "value": "on" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://js.paystack.co https://checkout.paystack.com https://vercel.live; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://paystack.com https://checkout.paystack.com data:; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://js.paystack.co https://checkout.paystack.com https://api.paystack.co https://paystack.com; frame-src https://checkout.paystack.com; object-src 'none'; base-uri 'self'; form-action 'self';"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://js.paystack.co https://checkout.paystack.com https://vercel.live; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://paystack.com https://checkout.paystack.com data:; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://js.paystack.co https://checkout.paystack.com https://api.paystack.co https://paystack.com; frame-src https://checkout.paystack.com https://vercel.live; object-src 'none'; base-uri 'self'; form-action 'self';"
         }
       ]
     },
