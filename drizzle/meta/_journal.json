@@ -64,6 +64,20 @@
       "when": 1793541852484,
       "tag": "0008_admin_login_audit_nullable",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1793541852485,
+      "tag": "0009_rate_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1793541852486,
+      "tag": "0010_client_type",
+      "breakpoints": true
     }
   ]
 }
