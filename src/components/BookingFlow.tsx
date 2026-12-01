@@ -109,7 +109,14 @@ export function BookingFlow() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const clientType = (searchParams.get('clientType') || 'new') as 'new' | 'returning' | 'guest';
+  const pathname = window.location.pathname;
+  const pathClientType = pathname.includes('/book/returning')
+    ? 'returning'
+    : pathname.includes('/book/guest')
+      ? 'guest'
+      : 'new';
+  const clientType = (searchParams.get('clientType') || pathClientType) as
+    'new' | 'returning' | 'guest';
   const isNewClient = clientType === 'new';
 
   const [serviceList, setServiceList] = useState<Service[]>([]);
@@ -188,8 +195,9 @@ export function BookingFlow() {
           return;
         }
         const requestedId = serviceId || searchParams.get('service');
+        const isClientTypeRoute = ['new', 'returning', 'guest'].includes(String(requestedId));
         const selected = rows.find((item) => item.id === requestedId);
-        if (requestedId && !selected) {
+        if (requestedId && !selected && !isClientTypeRoute) {
           setServiceList(rows);
           setServiceError('That service is no longer available. Please choose another service.');
           return;
