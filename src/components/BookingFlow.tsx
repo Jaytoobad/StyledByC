@@ -84,16 +84,18 @@ const PHOTO_SLOTS = [
 // Stable step IDs. New clients include Questionnaire and Photos; returning clients skip both.
 const STEP_SERVICE = 1;
 const STEP_VERIFY_RETURNING = 2;
-const STEP_QUESTIONNAIRE = 3;
-const STEP_PHOTOS = 4;
-const STEP_DATETIME = 5;
-const STEP_DETAILS = 6;
-const STEP_REVIEW = 7;
-const STEP_PAYMENT_WAITING = 8;
+const STEP_WELCOME_BACK = 3;
+const STEP_QUESTIONNAIRE = 4;
+const STEP_PHOTOS = 5;
+const STEP_DATETIME = 6;
+const STEP_DETAILS = 7;
+const STEP_REVIEW = 8;
+const STEP_PAYMENT_WAITING = 9;
 
 const STEP_LABELS: Record<number, string> = {
   [STEP_SERVICE]: 'Service',
   [STEP_VERIFY_RETURNING]: 'Verify returning client',
+  [STEP_WELCOME_BACK]: 'Welcome back',
   [STEP_QUESTIONNAIRE]: 'Questionnaire',
   [STEP_PHOTOS]: 'Brow photos',
   [STEP_DATETIME]: 'Date & time',
@@ -107,7 +109,7 @@ export function BookingFlow() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const clientType = (searchParams.get('clientType') || 'new') as 'new' | 'returning';
+  const clientType = (searchParams.get('clientType') || 'new') as 'new' | 'returning' | 'guest';
   const isNewClient = clientType === 'new';
 
   const [serviceList, setServiceList] = useState<Service[]>([]);
@@ -138,9 +140,16 @@ export function BookingFlow() {
   const [verifyPhone, setVerifyPhone] = useState('');
   const [verifyEmail, setVerifyEmail] = useState('');
   const [verifying, setVerifying] = useState(false);
+  const [previousBooking, setPreviousBooking] = useState<{
+    ref: string;
+    service: string;
+    status: string;
+    bookedAt: string;
+  } | null>(null);
 
   const needsQuestionnaire = isNewClient && !isWhatsAppOnlyService(service.id);
   const showPhotos = isNewClient && needsQuestionnaire;
+  const isGuest = clientType === 'guest';
 
   const stepOrder = useMemo<number[]>(() => {
     const order: number[] = [STEP_SERVICE];
@@ -148,11 +157,13 @@ export function BookingFlow() {
       if (needsQuestionnaire) order.push(STEP_QUESTIONNAIRE);
       if (showPhotos) order.push(STEP_PHOTOS);
       order.push(STEP_DATETIME, STEP_DETAILS, STEP_REVIEW);
+    } else if (isGuest) {
+      order.push(STEP_DATETIME, STEP_DETAILS, STEP_PAYMENT_WAITING);
     } else {
-      order.push(STEP_VERIFY_RETURNING, STEP_DATETIME, STEP_PAYMENT_WAITING);
+      order.push(STEP_VERIFY_RETURNING, STEP_WELCOME_BACK, STEP_DATETIME, STEP_PAYMENT_WAITING);
     }
     return order;
-  }, [isNewClient, needsQuestionnaire, showPhotos]);
+  }, [isNewClient, isGuest, needsQuestionnaire, showPhotos]);
 
   const currentStepIndex = stepOrder.indexOf(step);
   const isReviewStep = step === STEP_REVIEW;
@@ -367,6 +378,11 @@ export function BookingFlow() {
       verifyReturningClient();
       return;
     }
+
+    if (step === STEP_WELCOME_BACK) {
+      setStep(stepOrder[currentIndex + 1] ?? STEP_SERVICE);
+      return;
+    }
   };
 
   const prev = () => {
@@ -398,7 +414,8 @@ export function BookingFlow() {
       setName(data.contact?.name || '');
       setEmail(data.contact?.email || '');
       setPhone(data.contact?.phone || '');
-      setStep(stepOrder[stepOrder.indexOf(STEP_VERIFY_RETURNING) + 1] ?? STEP_SERVICE);
+      setPreviousBooking(data.previousBooking || null);
+      setStep(STEP_WELCOME_BACK);
       setVerifying(false);
     } catch {
       setApiError('Could not verify returning client. Please try again.');
@@ -702,6 +719,174 @@ export function BookingFlow() {
                 We will look up your previous booking to confirm your returning status. Your contact
                 details will be saved with this booking so the studio can reach you.
               </p>
+
+              <div className="booking-progress">
+                <p className="small">Verify your return</p>
+                <div className="progress-steps">
+                  {[STEP_VERIFY_RETURNING, STEP_WELCOME_BACK, STEP_DATETIME].map((sId) => (
+                    <div
+                      key={sId}
+                      className={`progress-step ${
+                        step === sId
+                          ? 'active'
+                          : stepOrder.indexOf(sId) < stepOrder.indexOf(step)
+                            ? 'done'
+                            : ''
+                      }`}
+                    >
+                      <div className="step-circle">
+                        {stepOrder.indexOf(sId) <= stepOrder.indexOf(step) ? (
+                          <Check size={14} />
+                        ) : (
+                          sId
+                        )}
+                      </div>
+                      <span className="step-label">{STEP_LABELS[sId]}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {step === STEP_WELCOME_BACK && previousBooking && (
+            <>
+              <SectionHeading align="left" as="h1">
+                Welcome <em>back.</em>
+              </SectionHeading>
+              <p className="booking-sub">
+                We found your previous booking. Here is what we have on file:
+              </p>
+
+              <div
+                className="booking-field"
+                style={{
+                  border: '1px solid var(--sb-border)',
+                  borderRadius: 6,
+                  padding: 16,
+                  background: '#fffdfa',
+                  marginBottom: 20,
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    marginBottom: 8,
+                  }}
+                >
+                  <span style={{ fontSize: 15, color: 'var(--sb-grey)' }}>Last service</span>
+                  <b style={{ fontSize: 15 }}>{previousBooking.service}</b>
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    marginBottom: 8,
+                  }}
+                >
+                  <span style={{ fontSize: 15, color: 'var(--sb-grey)' }}>Booking reference</span>
+                  <span style={{ fontSize: 15, fontFamily: 'monospace' }}>
+                    {previousBooking.ref}
+                  </span>
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                    marginBottom: 8,
+                  }}
+                >
+                  <span style={{ fontSize: 15, color: 'var(--sb-grey)' }}>Status</span>
+                  <span
+                    style={{
+                      fontSize: 14,
+                      padding: '2px 8px',
+                      borderRadius: 4,
+                      background: '#f0ebe4',
+                      color: 'var(--sb-black)',
+                    }}
+                  >
+                    {previousBooking.status}
+                  </span>
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start',
+                  }}
+                >
+                  <span style={{ fontSize: 15, color: 'var(--sb-grey)' }}>Booked on</span>
+                  <b style={{ fontSize: 15 }}>
+                    {new Date(previousBooking.bookedAt).toLocaleDateString(undefined, {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </b>
+                </div>
+              </div>
+
+              <p className="booking-sub">
+                Your contact details have been pre-filled from your previous booking. Select your
+                appointment date and time below.
+              </p>
+
+              <div className="booking-actions" style={{ marginTop: 20 }}>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setStep(STEP_VERIFY_RETURNING)}
+                  style={{ minHeight: 44, fontSize: 16 }}
+                >
+                  Use different contact
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() =>
+                    setStep(stepOrder[stepOrder.indexOf(STEP_WELCOME_BACK) + 1] ?? STEP_SERVICE)
+                  }
+                  style={{ minHeight: 44, fontSize: 16 }}
+                >
+                  Select date & time <ArrowRight size={16} />
+                </button>
+              </div>
+            </>
+          )}
+
+          {step === STEP_WELCOME_BACK && !previousBooking && (
+            <>
+              <SectionHeading align="left" as="h1">
+                Verify <em>returning client.</em>
+              </SectionHeading>
+              <p className="booking-sub" style={{ color: '#b00020' }}>
+                We could not find your previous booking details. Please verify again or book as a
+                new client.
+              </p>
+              <div className="booking-actions" style={{ marginTop: 20, gap: 10 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setStep(STEP_VERIFY_RETURNING)}
+                  style={{ minHeight: 44, fontSize: 16 }}
+                >
+                  Verify again
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => navigate('/book/new')}
+                  style={{ minHeight: 44, fontSize: 16 }}
+                >
+                  Book as new client
+                </button>
+              </div>
             </>
           )}
 
