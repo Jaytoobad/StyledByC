@@ -42,7 +42,7 @@ const REF_RETRIES = 3;
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 // --- Basic rate limiting per IP (fixed window, Postgres-backed) ----------
-function clientIp(req: IncomingMessage): string {
+export function clientIp(req: IncomingMessage): string {
   const fwd = req.headers['x-forwarded-for'];
   if (isString(fwd)) {
     const first = fwd.split(',')[0]?.trim();
@@ -70,13 +70,13 @@ function randomRef(): string {
   return REF_PREFIX + Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
 }
 
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
+export function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(JSON.stringify(body));
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
+export function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     let total = 0;
     const chunks: Buffer[] = [];
@@ -212,6 +212,13 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   if (!rl.allowed) {
     res.setHeader('Retry-After', String(rl.retryAfter || 60));
     return sendJson(res, 429, { ok: false, error: 'Too many requests. Please try again later.' });
+  }
+
+  // --- Returning client verification -----------------------------------------
+  const url = new URL(req.url || '', 'http://localhost');
+  const action = url.searchParams.get('action');
+  if (action === 'verify-returning') {
+    return handleVerifyReturning(req, res);
   }
 
   const contentLength = Number(req.headers['content-length'] || 0);
@@ -519,4 +526,104 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     ownerNotificationStatus,
     customerNotificationStatus,
   });
+}
+
+async function handleVerifyReturning(req: IncomingMessage, res: ServerResponse) {
+  const MAX_VERIFY_BODY_BYTES = 64 * 1024;
+
+  const contentLength = Number(req.headers['content-length'] || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_VERIFY_BODY_BYTES) {
+    return sendJson(res, 413, { ok: false, error: 'Request is too large. Please try again.' });
+  }
+
+  let input: unknown;
+  try {
+    const raw = await readBody(req);
+    if (!raw)
+      return sendJson(res, 400, {
+        ok: false,
+        error: 'The request body is empty. Please try again.',
+      });
+    input = JSON.parse(raw);
+  } catch {
+    return sendJson(res, 400, {
+      ok: false,
+      error: 'The request body could not be read. Please try again.',
+    });
+  }
+
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return sendJson(res, 400, { ok: false, error: 'The request body is invalid.' });
+  }
+
+  const b = input as Record<string, unknown>;
+  const phone = String(b.phone || '').trim();
+  const email = String(b.email || '')
+    .trim()
+    .toLowerCase();
+
+  if (!phone && !email) {
+    return sendJson(res, 400, {
+      ok: false,
+      error: 'Please provide a phone number or email address.',
+    });
+  }
+
+  const conditions = [];
+  if (phone) conditions.push(eq(bookings.phone, phone));
+  if (email) conditions.push(eq(bookings.email, email));
+
+  try {
+    const rows = await db
+      .select({
+        ref: bookings.ref,
+        name: bookings.name,
+        email: bookings.email,
+        phone: bookings.phone,
+        serviceName: bookings.serviceName,
+        status: bookings.status,
+        createdAt: bookings.createdAt,
+      })
+      .from(bookings)
+      .where(or(...conditions))
+      .orderBy(bookings.createdAt)
+      .limit(5);
+
+    if (rows.length === 0) {
+      return sendJson(res, 200, {
+        ok: true,
+        isReturning: false,
+        message: 'No previous booking found for this contact. Please book as a new client.',
+      });
+    }
+
+    const mostRecent = rows[rows.length - 1];
+    return sendJson(res, 200, {
+      ok: true,
+      isReturning: true,
+      contact: {
+        name: mostRecent.name || '',
+        email: mostRecent.email || '',
+        phone: mostRecent.phone || '',
+      },
+      previousBooking: {
+        ref: mostRecent.ref,
+        service: mostRecent.serviceName || '',
+        status: mostRecent.status || '',
+        bookedAt: mostRecent.createdAt || '',
+      },
+      allPreviousBookings: rows.map((r) => ({
+        ref: r.ref,
+        service: r.serviceName || '',
+        status: r.status || '',
+        bookedAt: r.createdAt || '',
+      })),
+    });
+  } catch {
+    console.error('[verify-returning] lookup failed');
+    return sendJson(res, 500, {
+      ok: false,
+      error: 'Could not verify returning client. Please try again.',
+    });
+  }
 }

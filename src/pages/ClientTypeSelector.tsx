@@ -15,7 +15,8 @@ export function ClientTypeSelector() {
         </SectionHeading>
         <p className="selector-sub">
           Choose your client type to start your booking. New clients complete a brief brow
-          consultation and upload brow photos. Returning clients skip straight to the calendar.
+          consultation and upload brow photos. Returning clients verify their previous booking by
+          phone or email, then go straight to the calendar.
         </p>
 
         <div className="selector-options">
@@ -60,7 +61,7 @@ export function ClientTypeSelector() {
             <Clock size={28} />
             <span style={{ fontSize: 18, fontWeight: 600 }}>Returning client</span>
             <span style={{ fontSize: 14, color: 'var(--sb-grey)' }}>
-              Skip straight to the calendar
+              Verify previous booking, then calendar
             </span>
             <ArrowRight size={14} />
           </button>

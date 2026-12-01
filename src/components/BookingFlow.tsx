@@ -83,15 +83,17 @@ const PHOTO_SLOTS = [
 
 // Stable step IDs. New clients include Questionnaire and Photos; returning clients skip both.
 const STEP_SERVICE = 1;
-const STEP_QUESTIONNAIRE = 2;
-const STEP_PHOTOS = 3;
-const STEP_DATETIME = 4;
-const STEP_DETAILS = 5;
-const STEP_REVIEW = 6;
-const STEP_PAYMENT_WAITING = 7;
+const STEP_VERIFY_RETURNING = 2;
+const STEP_QUESTIONNAIRE = 3;
+const STEP_PHOTOS = 4;
+const STEP_DATETIME = 5;
+const STEP_DETAILS = 6;
+const STEP_REVIEW = 7;
+const STEP_PAYMENT_WAITING = 8;
 
 const STEP_LABELS: Record<number, string> = {
   [STEP_SERVICE]: 'Service',
+  [STEP_VERIFY_RETURNING]: 'Verify returning client',
   [STEP_QUESTIONNAIRE]: 'Questionnaire',
   [STEP_PHOTOS]: 'Brow photos',
   [STEP_DATETIME]: 'Date & time',
@@ -132,6 +134,11 @@ export function BookingFlow() {
   const [questionnaireExtra, setQuestionnaireExtra] = useState('');
   const [policyAccepted, setPolicyAccepted] = useState(false);
 
+  // Returning client verification state
+  const [verifyPhone, setVerifyPhone] = useState('');
+  const [verifyEmail, setVerifyEmail] = useState('');
+  const [verifying, setVerifying] = useState(false);
+
   const needsQuestionnaire = isNewClient && !isWhatsAppOnlyService(service.id);
   const showPhotos = isNewClient && needsQuestionnaire;
 
@@ -142,7 +149,7 @@ export function BookingFlow() {
       if (showPhotos) order.push(STEP_PHOTOS);
       order.push(STEP_DATETIME, STEP_DETAILS, STEP_REVIEW);
     } else {
-      order.push(STEP_DATETIME, STEP_PAYMENT_WAITING);
+      order.push(STEP_VERIFY_RETURNING, STEP_DATETIME, STEP_PAYMENT_WAITING);
     }
     return order;
   }, [isNewClient, needsQuestionnaire, showPhotos]);
@@ -349,12 +356,54 @@ export function BookingFlow() {
       createBooking();
       return;
     }
+
+    if (step === STEP_VERIFY_RETURNING) {
+      if (!verifyPhone.trim() && !verifyEmail.trim()) {
+        setApiError('Please provide a phone number or email address.');
+        return;
+      }
+      setVerifying(true);
+      setApiError('');
+      verifyReturningClient();
+      return;
+    }
   };
 
   const prev = () => {
     setApiError('');
     const currentIndex = stepOrder.indexOf(step);
     setStep(stepOrder[currentIndex - 1] ?? STEP_SERVICE);
+  };
+
+  const verifyReturningClient = async () => {
+    try {
+      const res = await fetch('/api/bookings?action=verify-returning', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: verifyPhone.trim() || undefined,
+          email: verifyEmail.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok || !data.isReturning) {
+        setApiError(
+          data.message ||
+            'No previous booking found for this contact. Please book as a new client instead.',
+        );
+        setVerifying(false);
+        return;
+      }
+      // Pre-fill contact fields so the admin can reach this returning client
+      setName(data.contact?.name || '');
+      setEmail(data.contact?.email || '');
+      setPhone(data.contact?.phone || '');
+      setStep(stepOrder[stepOrder.indexOf(STEP_VERIFY_RETURNING) + 1] ?? STEP_SERVICE);
+      setVerifying(false);
+    } catch {
+      setApiError('Could not verify returning client. Please try again.');
+      setVerifying(false);
+    }
   };
 
   const createBooking = async () => {
@@ -614,6 +663,45 @@ export function BookingFlow() {
                     ))}
                 </div>
               </label>
+            </>
+          )}
+
+          {step === STEP_VERIFY_RETURNING && (
+            <>
+              <SectionHeading align="left" as="h1">
+                Verify <em>returning client.</em>
+              </SectionHeading>
+              <p className="booking-sub">
+                Please enter the phone number or email address you used for a previous booking so we
+                can confirm you are a returning client and pull up your details.
+              </p>
+              <div className="booking-field">
+                <label htmlFor="verifyPhone">Phone number</label>
+                <input
+                  id="verifyPhone"
+                  value={verifyPhone}
+                  onChange={(e) => setVerifyPhone(e.target.value)}
+                  placeholder="+233 ..."
+                  style={{ minHeight: 44, fontSize: 16 }}
+                  disabled={verifying}
+                />
+              </div>
+              <div className="booking-field">
+                <label htmlFor="verifyEmail">Email address</label>
+                <input
+                  id="verifyEmail"
+                  type="email"
+                  value={verifyEmail}
+                  onChange={(e) => setVerifyEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  style={{ minHeight: 44, fontSize: 16 }}
+                  disabled={verifying}
+                />
+              </div>
+              <p className="small" style={{ color: 'var(--sb-grey)', marginTop: 12 }}>
+                We will look up your previous booking to confirm your returning status. Your contact
+                details will be saved with this booking so the studio can reach you.
+              </p>
             </>
           )}
 
