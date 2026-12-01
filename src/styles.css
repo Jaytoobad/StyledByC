@@ -2687,7 +2687,7 @@ body.menu-open {
   background: none;
   border: none;
   padding: 0;
-  color: var(--sb-accent);
+  color: #836949;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;

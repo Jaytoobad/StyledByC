@@ -31,12 +31,7 @@ function ScrollToTop() {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     let meta = document.querySelector('meta[name="robots"]');
 
-    if (
-      pathname === '/admin' ||
-      pathname.startsWith('/admin') ||
-      pathname.startsWith('/pay') ||
-      pathname.startsWith('/checkout')
-    ) {
+    if (pathname.startsWith('/pay') || pathname.startsWith('/checkout')) {
       if (!meta) {
         meta = document.createElement('meta');
         meta.setAttribute('name', 'robots');
@@ -64,6 +59,8 @@ function ScrollToTop() {
     } else if (pathname.startsWith('/pay/')) {
       canonicalUrl = `https://www.styledbyc.beauty${pathname}`;
     } else if (pathname.startsWith('/checkout/')) {
+      canonicalUrl = `https://www.styledbyc.beauty${pathname}`;
+    } else if (pathname.startsWith('/admin/')) {
       canonicalUrl = `https://www.styledbyc.beauty${pathname}`;
     }
     if (canonicalUrl) {

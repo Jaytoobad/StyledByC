@@ -88,6 +88,7 @@ const STEP_PHOTOS = 3;
 const STEP_DATETIME = 4;
 const STEP_DETAILS = 5;
 const STEP_REVIEW = 6;
+const STEP_PAYMENT_WAITING = 7;
 
 const STEP_LABELS: Record<number, string> = {
   [STEP_SERVICE]: 'Service',
@@ -96,6 +97,7 @@ const STEP_LABELS: Record<number, string> = {
   [STEP_DATETIME]: 'Date & time',
   [STEP_DETAILS]: 'Your details',
   [STEP_REVIEW]: 'Review & send',
+  [STEP_PAYMENT_WAITING]: 'Payment & checkout',
 };
 
 export function BookingFlow() {
@@ -135,11 +137,15 @@ export function BookingFlow() {
 
   const stepOrder = useMemo<number[]>(() => {
     const order: number[] = [STEP_SERVICE];
-    if (needsQuestionnaire) order.push(STEP_QUESTIONNAIRE);
-    if (showPhotos) order.push(STEP_PHOTOS);
-    order.push(STEP_DATETIME, STEP_DETAILS, STEP_REVIEW);
+    if (isNewClient) {
+      if (needsQuestionnaire) order.push(STEP_QUESTIONNAIRE);
+      if (showPhotos) order.push(STEP_PHOTOS);
+      order.push(STEP_DATETIME, STEP_DETAILS, STEP_REVIEW);
+    } else {
+      order.push(STEP_DATETIME, STEP_PAYMENT_WAITING);
+    }
     return order;
-  }, [needsQuestionnaire, showPhotos]);
+  }, [isNewClient, needsQuestionnaire, showPhotos]);
 
   const currentStepIndex = stepOrder.indexOf(step);
   const isReviewStep = step === STEP_REVIEW;
@@ -334,6 +340,15 @@ export function BookingFlow() {
       setStep(stepOrder[currentIndex + 1] ?? STEP_SERVICE);
       return;
     }
+
+    if (step === STEP_PAYMENT_WAITING) {
+      if (!policyAccepted) {
+        setApiError('Please accept the policies to continue.');
+        return;
+      }
+      createBooking();
+      return;
+    }
   };
 
   const prev = () => {
@@ -392,7 +407,6 @@ export function BookingFlow() {
         requestType: 'request',
         photos: photoPayload,
       };
-
       if (photoPayload.length && new Blob([JSON.stringify(payload)]).size > MAX_PAYLOAD_BYTES) {
         photoPayload = await Promise.all(photos.map((p) => processImage(p.file, { quality: 0.4 })));
         payload = {
@@ -1160,6 +1174,135 @@ export function BookingFlow() {
             </>
           )}
 
+          {step === STEP_PAYMENT_WAITING && (
+            <>
+              <SectionHeading align="left" as="h1">
+                Almost <em>done.</em>
+              </SectionHeading>
+              <p className="booking-sub">
+                Review your selection before we send your checkout link by SMS.
+              </p>
+
+              <div
+                className="booking-field"
+                style={{
+                  border: '1px solid #e6e0d8',
+                  borderRadius: 6,
+                  padding: 16,
+                  background: '#fffdfa',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 10,
+                  }}
+                >
+                  <b style={{ fontSize: 16 }}>Service</b>
+                  <button
+                    type="button"
+                    className="btn-link"
+                    onClick={() => setStep(STEP_SERVICE)}
+                    style={{ minHeight: 44 }}
+                  >
+                    Edit
+                  </button>
+                </div>
+                <p style={{ fontSize: 16 }}>
+                  {service.name} · {service.duration} min · {money(service.price)}
+                </p>
+              </div>
+
+              <div
+                className="booking-field"
+                style={{
+                  border: '1px solid #e6e0d8',
+                  borderRadius: 6,
+                  padding: 16,
+                  background: '#fffdfa',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 10,
+                  }}
+                >
+                  <b style={{ fontSize: 16 }}>Date &amp; time</b>
+                  <button
+                    type="button"
+                    className="btn-link"
+                    onClick={() => setStep(STEP_DATETIME)}
+                    style={{ minHeight: 44 }}
+                  >
+                    Edit
+                  </button>
+                </div>
+                <p style={{ fontSize: 16 }}>
+                  {dateLabel(date)} · {timeLabel(time)}
+                </p>
+              </div>
+
+              <div
+                className="booking-field"
+                style={{
+                  border: '1px solid #e6e0d8',
+                  borderRadius: 6,
+                  padding: 16,
+                  background: '#fffdfa',
+                }}
+              >
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 10,
+                    fontSize: 16,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={policyAccepted}
+                    onChange={(e) => setPolicyAccepted(e.target.checked)}
+                    style={{
+                      width: 20,
+                      height: 20,
+                      marginTop: 2,
+                      accentColor: '#101010',
+                      minWidth: 20,
+                    }}
+                  />
+                  <span>
+                    I have read and agree to the{' '}
+                    <a
+                      href="/guide"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-link"
+                      style={{ display: 'inline' }}
+                    >
+                      Booking &amp; Appointment Policies
+                    </a>
+                    .
+                  </span>
+                </label>
+              </div>
+
+              <div className="booking-field">
+                <p style={{ fontSize: 15, color: 'var(--sb-grey)' }}>
+                  Once submitted, we will review your request and send you a checkout link by SMS.
+                  Use the link to pay the GH₵
+                  {RESERVATION_FEE_GHS} reservation fee and secure your slot.
+                </p>
+              </div>
+            </>
+          )}
+
           {apiError && (
             <p className="form-error" style={{ color: '#b00020', fontSize: 15 }}>
               {apiError}
@@ -1216,6 +1359,38 @@ export function BookingFlow() {
                   </>
                 ) : (
                   'Send request'
+                )}
+              </button>
+            </div>
+          )}
+
+          {step === STEP_PAYMENT_WAITING && !done && (
+            <div className="booking-actions">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={prev}
+                style={{ minHeight: 44, fontSize: 16 }}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => next()}
+                disabled={submitting || !policyAccepted}
+                style={{
+                  minHeight: 44,
+                  fontSize: 16,
+                  opacity: submitting || !policyAccepted ? 0.6 : 1,
+                }}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 size={16} className="spin" /> Submitting
+                  </>
+                ) : (
+                  'Submit request'
                 )}
               </button>
             </div>

@@ -35,8 +35,8 @@ function logApiResponseError(error: unknown): void {
 export type BookingResponse = {
   ok: boolean;
   message?: string;
-  ownerNotificationStatus?: 'sent' | 'stubbed' | 'failed' | 'unknown';
-  customerNotificationStatus?: 'sent' | 'stubbed' | 'failed' | 'unknown';
+  ownerNotificationStatus?: 'sent' | 'stubbed' | 'failed' | 'unknown' | 'skipped';
+  customerNotificationStatus?: 'sent' | 'stubbed' | 'failed' | 'unknown' | 'skipped';
   booking?: {
     ref: string;
     status: string;

@@ -471,7 +471,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       env.OWNER_PHONE,
       templates.newRequestOwner({
         ref: booking.ref,
-        name: String(name),
+        name: String(name).trim() || 'Returning client',
         service: service.name,
         date,
         time,
@@ -484,18 +484,24 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     console.error('[bookings] owner notification failed:', e);
   }
 
-  let customerNotificationStatus: 'sent' | 'stubbed' | 'failed' | 'unknown' = 'unknown';
+  let customerNotificationStatus: 'sent' | 'stubbed' | 'failed' | 'unknown' | 'skipped' = 'unknown';
   try {
-    const customerResult = await sendSms(
-      String(phone).trim(),
-      templates.requestReceived({
-        ref: booking.ref,
-        firstName: templates.firstName(String(name).trim()),
-        service: service.name,
-      }),
-      { bookingId: booking.id, event: 'request_received_customer' },
-    );
-    customerNotificationStatus = customerResult.status;
+    // Returning clients may not provide contact details (on file already).
+    // Only send the customer SMS if we have a phone number.
+    if (String(phone).trim()) {
+      const customerResult = await sendSms(
+        String(phone).trim(),
+        templates.requestReceived({
+          ref: booking.ref,
+          firstName: templates.firstName(String(name).trim()),
+          service: service.name,
+        }),
+        { bookingId: booking.id, event: 'request_received_customer' },
+      );
+      customerNotificationStatus = customerResult.status;
+    } else {
+      customerNotificationStatus = 'skipped';
+    }
   } catch (e) {
     customerNotificationStatus = 'failed';
     console.error('[bookings] customer notification failed:', e);

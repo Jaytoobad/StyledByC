@@ -65,15 +65,26 @@ export function validateBookingInput(
   const time = String(b.time || '');
   if (!isTime(time)) errors.push('Please choose a valid appointment time.');
 
-  const name = String(b.name || '').trim();
-  if (!name || name.length > MAX_NAME) errors.push('Please enter your full name.');
+  const clientType = String(b.clientType || 'new');
 
-  const email = normalizeEmail(String(b.email || ''));
-  if (!email || email.length > MAX_EMAIL || !isEmail(email))
-    errors.push('Please enter a valid email address.');
+  // Returning clients have their contact details on file, so they are optional.
+  const requireContact = clientType !== 'returning';
 
-  const phone = normalizePhone(String(b.phone || ''));
-  if (!phone || !isPhone(phone)) errors.push('Please enter a valid phone number.');
+  if (requireContact) {
+    const name = String(b.name || '').trim();
+    if (!name || name.length > MAX_NAME) errors.push('Please enter your full name.');
+  }
+
+  if (requireContact) {
+    const email = normalizeEmail(String(b.email || ''));
+    if (!email || email.length > MAX_EMAIL || !isEmail(email))
+      errors.push('Please enter a valid email address.');
+  }
+
+  if (requireContact) {
+    const phone = normalizePhone(String(b.phone || ''));
+    if (!phone || !isPhone(phone)) errors.push('Please enter a valid phone number.');
+  }
 
   const note = b.note !== undefined ? String(b.note || '').trim() : '';
   if (note && note.length > MAX_NOTE) errors.push('Your note is too long.');
@@ -84,5 +95,15 @@ export function validateBookingInput(
   if (b.policyAccepted !== true) errors.push('Please accept the policies to continue.');
 
   if (errors.length) return { ok: false, errors };
-  return { ok: true, data: { ...b, name, email, phone, note, ref } };
+  return {
+    ok: true,
+    data: {
+      ...b,
+      name: requireContact ? String(b.name || '').trim() : '',
+      email: requireContact ? normalizeEmail(String(b.email || '')) : '',
+      phone: requireContact ? normalizePhone(String(b.phone || '')) : '',
+      note,
+      ref,
+    },
+  };
 }
