@@ -27,20 +27,13 @@ export function ClientTypeSelector() {
               const q = service ? `?service=${encodeURIComponent(service)}` : '';
               navigate(`/book/new${q}`);
             }}
-            style={{
-              minHeight: 120,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 10,
-            }}
           >
-            <Users size={28} />
-            <span style={{ fontSize: 18, fontWeight: 600 }}>New client</span>
-            <span style={{ fontSize: 14, color: 'var(--sb-grey)' }}>
-              Consultation questionnaire + brow photos
-            </span>
-            <ArrowRight size={14} />
+            <div className="selector-icon">
+              <Users size={24} />
+            </div>
+            <span className="selector-title">New client</span>
+            <span className="selector-desc">Consultation questionnaire + brow photos</span>
+            <ArrowRight size={14} className="selector-arrow" />
           </button>
 
           <button
@@ -50,31 +43,24 @@ export function ClientTypeSelector() {
               const q = service ? `?service=${encodeURIComponent(service)}` : '';
               navigate(`/book/returning${q}`);
             }}
-            style={{
-              minHeight: 120,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 10,
-            }}
           >
-            <Clock size={28} />
-            <span style={{ fontSize: 18, fontWeight: 600 }}>Returning client</span>
-            <span style={{ fontSize: 14, color: 'var(--sb-grey)' }}>
-              Verify previous booking, then calendar
-            </span>
-            <ArrowRight size={14} />
+            <div className="selector-icon">
+              <Clock size={24} />
+            </div>
+            <span className="selector-title">Returning client</span>
+            <span className="selector-desc">Verify previous booking, then calendar</span>
+            <ArrowRight size={14} className="selector-arrow" />
           </button>
         </div>
 
         <div className="selector-note">
-          <p style={{ fontSize: 14, color: 'var(--sb-grey)', marginTop: 20 }}>
+          <p>
             Both options use the same booking calendar. Once a slot is booked, it becomes
             unavailable to everyone else.
           </p>
         </div>
 
-        <div style={{ marginTop: 30, display: 'flex', gap: 10 }}>
+        <div style={{ marginTop: 32 }}>
           <Link to="/services" className="btn-link">
             View services
           </Link>
