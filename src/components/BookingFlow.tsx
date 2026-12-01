@@ -80,16 +80,36 @@ const PHOTO_SLOTS = [
   },
 ] as const;
 
+// Stable step IDs. New clients include Questionnaire and Photos; returning clients skip both.
+const STEP_SERVICE = 1;
+const STEP_QUESTIONNAIRE = 2;
+const STEP_PHOTOS = 3;
+const STEP_DATETIME = 4;
+const STEP_DETAILS = 5;
+const STEP_REVIEW = 6;
+
+const STEP_LABELS: Record<number, string> = {
+  [STEP_SERVICE]: 'Service',
+  [STEP_QUESTIONNAIRE]: 'Questionnaire',
+  [STEP_PHOTOS]: 'Brow photos',
+  [STEP_DATETIME]: 'Date & time',
+  [STEP_DETAILS]: 'Your details',
+  [STEP_REVIEW]: 'Review & send',
+};
+
 export function BookingFlow() {
   const { serviceId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
+  const clientType = (searchParams.get('clientType') || 'new') as 'new' | 'returning';
+  const isNewClient = clientType === 'new';
+
   const [serviceList, setServiceList] = useState<Service[]>([]);
   const [servicesLoading, setServicesLoading] = useState(true);
   const [serviceError, setServiceError] = useState('');
   const [service, setService] = useState<Service>(configServices[0]);
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(STEP_SERVICE);
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [name, setName] = useState('');
@@ -109,22 +129,20 @@ export function BookingFlow() {
   const [questionnaireExtra, setQuestionnaireExtra] = useState('');
   const [policyAccepted, setPolicyAccepted] = useState(false);
 
-  const needsQuestionnaire = !isWhatsAppOnlyService(service.id);
-  const showPhotos = needsQuestionnaire;
-  const photoStepId = showPhotos ? 5 : null;
-  const reviewStepId = showPhotos ? 6 : 5;
+  const needsQuestionnaire = isNewClient && !isWhatsAppOnlyService(service.id);
+  const showPhotos = isNewClient && needsQuestionnaire;
 
-  const steps = useMemo(() => {
-    const result = [
-      { id: 1, label: 'Service' },
-      { id: 2, label: 'Date & time' },
-      { id: 3, label: 'Your details' },
-    ];
-    if (needsQuestionnaire) result.push({ id: 4, label: 'Questionnaire' });
-    if (showPhotos) result.push({ id: photoStepId!, label: 'Brow photos' });
-    result.push({ id: reviewStepId, label: 'Review & send' });
-    return result;
-  }, [needsQuestionnaire, showPhotos, photoStepId, reviewStepId]);
+  const stepOrder = useMemo<number[]>(() => {
+    const order: number[] = [STEP_SERVICE];
+    if (needsQuestionnaire) order.push(STEP_QUESTIONNAIRE);
+    if (showPhotos) order.push(STEP_PHOTOS);
+    order.push(STEP_DATETIME, STEP_DETAILS, STEP_REVIEW);
+    return order;
+  }, [needsQuestionnaire, showPhotos]);
+
+  const currentStepIndex = stepOrder.indexOf(step);
+  const isReviewStep = step === STEP_REVIEW;
+  const showBack = currentStepIndex > 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -171,7 +189,7 @@ export function BookingFlow() {
     const s = serviceList.find((x) => x.id === serviceId);
     if (s) {
       setService(s);
-      setStep(1);
+      setStep(STEP_SERVICE);
       setDate('');
       setTime('');
       setName('');
@@ -246,11 +264,43 @@ export function BookingFlow() {
 
   const next = () => {
     setApiError('');
-    if (step === 1) {
-      setStep(2);
+    const currentIndex = stepOrder.indexOf(step);
+
+    if (step === STEP_SERVICE) {
+      setStep(stepOrder[currentIndex + 1] ?? STEP_SERVICE);
       return;
     }
-    if (step === 2) {
+
+    if (step === STEP_QUESTIONNAIRE) {
+      if (!questionnaireNoneApply && questionnaireConditions.length === 0) {
+        setApiError('Please select any conditions that apply or confirm that none apply.');
+        return;
+      }
+      if (questionnaireConditions.length > 0 && !questionnaireExtra.trim()) {
+        setApiError('Please add details about the conditions you selected.');
+        return;
+      }
+      setStep(stepOrder[currentIndex + 1] ?? STEP_SERVICE);
+      return;
+    }
+
+    if (step === STEP_PHOTOS) {
+      const missing = PHOTO_SLOTS.filter(
+        (s) => s.required && !photos.some((p) => p.slotId === s.id),
+      ).map((s) => s.label);
+      if (missing.length) {
+        setApiError(`Please add ${missing.join(' and ')} to continue.`);
+        return;
+      }
+      if (!photosConsent) {
+        setApiError('Please agree to share your photos for assessment.');
+        return;
+      }
+      setStep(stepOrder[currentIndex + 1] ?? STEP_SERVICE);
+      return;
+    }
+
+    if (step === STEP_DATETIME) {
       if (!date || !time) {
         setApiError('Please select a date and time to continue.');
         return;
@@ -259,10 +309,11 @@ export function BookingFlow() {
         setApiError('Bookings for December are currently unavailable.');
         return;
       }
-      setStep(3);
+      setStep(stepOrder[currentIndex + 1] ?? STEP_SERVICE);
       return;
     }
-    if (step === 3) {
+
+    if (step === STEP_DETAILS) {
       if (!name.trim()) {
         setApiError('Please enter your full name.');
         return;
@@ -279,41 +330,15 @@ export function BookingFlow() {
         setApiError('Please confirm you have read and understood the guide.');
         return;
       }
-      setStep(needsQuestionnaire ? 4 : (photoStepId ?? reviewStepId));
-      return;
-    }
-    if (step === 4 && needsQuestionnaire) {
-      if (!questionnaireNoneApply && questionnaireConditions.length === 0) {
-        setApiError('Please select any conditions that apply or confirm that none apply.');
-        return;
-      }
-      if (questionnaireConditions.length > 0 && !questionnaireExtra.trim()) {
-        setApiError('Please add details about the conditions you selected.');
-        return;
-      }
-      setStep(photoStepId ?? reviewStepId);
-      return;
-    }
-    if (step === photoStepId) {
-      const missing = PHOTO_SLOTS.filter(
-        (s) => s.required && !photos.some((p) => p.slotId === s.id),
-      ).map((s) => s.label);
-      if (missing.length) {
-        setApiError(`Please add ${missing.join(' and ')} to continue.`);
-        return;
-      }
-      if (!photosConsent) {
-        setApiError('Please agree to share your photos for assessment.');
-        return;
-      }
-      setStep(reviewStepId);
+      setStep(stepOrder[currentIndex + 1] ?? STEP_SERVICE);
       return;
     }
   };
 
   const prev = () => {
     setApiError('');
-    setStep((v) => Math.max(v - 1, 1));
+    const currentIndex = stepOrder.indexOf(step);
+    setStep(stepOrder[currentIndex - 1] ?? STEP_SERVICE);
   };
 
   const createBooking = async () => {
@@ -333,7 +358,6 @@ export function BookingFlow() {
           }
         : undefined;
 
-      // Always compress photos in-browser before submit (max 1280px long side, JPEG q0.75, target <400KB each).
       let photoPayload: { name: string; mimeType: string; dataBase64: string }[] = [];
       if (showPhotos) {
         for (const p of photos) {
@@ -443,7 +467,6 @@ export function BookingFlow() {
   };
 
   const serviceName = (id: string) => serviceList.find((s) => s.id === id)?.name || id;
-  const isReviewStep = step === reviewStepId;
 
   if (servicesLoading) {
     return (
@@ -506,7 +529,7 @@ export function BookingFlow() {
           className="booking-back"
           type="button"
           onClick={() => {
-            if (step === 1) {
+            if (step === STEP_SERVICE) {
               navigate('/services');
             } else if (done) {
               navigate('/services');
@@ -517,18 +540,20 @@ export function BookingFlow() {
           style={{ minHeight: 44 }}
         >
           <ArrowLeft size={15} />
-          {step === 1 ? 'Back to services' : done ? 'Back to services' : 'Previous step'}
+          {step === STEP_SERVICE ? 'Back to services' : done ? 'Back to services' : 'Previous step'}
         </button>
         <div className="booking-progress">
           <p className="small">Send a request</p>
           <div className="progress-steps">
-            {steps.map((s) => (
+            {stepOrder.map((sId) => (
               <div
-                key={s.id}
-                className={`progress-step ${step === s.id ? 'active' : step > s.id ? 'done' : ''}`}
+                key={sId}
+                className={`progress-step ${step === sId ? 'active' : stepOrder.indexOf(sId) < currentStepIndex ? 'done' : ''}`}
               >
-                <div className="step-circle">{step >= s.id ? <Check size={14} /> : s.id}</div>
-                <span className="step-label">{s.label}</span>
+                <div className="step-circle">
+                  {stepOrder.indexOf(sId) <= currentStepIndex ? <Check size={14} /> : sId}
+                </div>
+                <span className="step-label">{STEP_LABELS[sId]}</span>
               </div>
             ))}
           </div>
@@ -537,7 +562,7 @@ export function BookingFlow() {
 
       <div className="booking-layout">
         <section className="booking-form">
-          {step === 1 && (
+          {step === STEP_SERVICE && (
             <>
               <SectionHeading align="left">
                 Choose your <em>service.</em>
@@ -556,7 +581,7 @@ export function BookingFlow() {
                         onClick={() => {
                           setService(s);
                           setTime('');
-                          setStep(2);
+                          setStep(stepOrder[stepOrder.indexOf(STEP_SERVICE) + 1] ?? STEP_SERVICE);
                         }}
                         style={{ minHeight: 44 }}
                       >
@@ -575,150 +600,7 @@ export function BookingFlow() {
             </>
           )}
 
-          {step === 2 && (
-            <>
-              <SectionHeading align="left" as="h1">
-                Pick your <em>date and time.</em>
-              </SectionHeading>
-              <p className="booking-sub">Select a day and an available appointment slot.</p>
-              <div className="booking-field">
-                <label>Appointment date</label>
-                <div className="times">
-                  {dateOptions.map(({ date: d, blocked }) => (
-                    <button
-                      key={d}
-                      type="button"
-                      className={`time-chip ${date === d ? 'selected' : ''} ${
-                        blocked ? 'unavailable' : ''
-                      }`}
-                      onClick={() => {
-                        if (blocked) {
-                          setApiError('Bookings for December are currently unavailable.');
-                          return;
-                        }
-                        setDate(d);
-                        setTime('');
-                      }}
-                      style={{ minHeight: 44, fontSize: 16 }}
-                    >
-                      {new Date(d + 'T00:00:00').toLocaleDateString(undefined, {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                      })}
-                      {blocked && <span className="unavailable-label">Unavailable</span>}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="booking-field">
-                <label>Appointment time</label>
-                <div className="times">
-                  {date ? (
-                    available.length ? (
-                      available.map((t) => (
-                        <button
-                          key={t}
-                          type="button"
-                          className={`time-chip ${time === t ? 'selected' : ''}`}
-                          onClick={() => setTime(t)}
-                          style={{ minHeight: 44, fontSize: 16 }}
-                        >
-                          {timeLabel(t)}
-                        </button>
-                      ))
-                    ) : (
-                      <p className="no-slots">
-                        No available times right now. Please check back soon or contact the studio.
-                      </p>
-                    )
-                  ) : (
-                    <p className="no-slots">Choose a date to view times.</p>
-                  )}
-                </div>
-              </div>
-            </>
-          )}
-
-          {step === 3 && (
-            <>
-              <SectionHeading align="left" as="h1">
-                A few <em>details, please.</em>
-              </SectionHeading>
-              <p className="booking-sub">Tell us how to reach you about your appointment.</p>
-              <div className="booking-field">
-                <label htmlFor="name">Full name</label>
-                <input
-                  id="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Your full name"
-                  style={{ minHeight: 44, fontSize: 16 }}
-                />
-              </div>
-              <div className="contact-fields">
-                <div className="booking-field">
-                  <label htmlFor="email">Email address</label>
-                  <input
-                    id="email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    style={{ minHeight: 44, fontSize: 16 }}
-                  />
-                </div>
-                <div className="booking-field">
-                  <label htmlFor="phone">Phone number</label>
-                  <input
-                    id="phone"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+233 ..."
-                    style={{ minHeight: 44, fontSize: 16 }}
-                  />
-                </div>
-              </div>
-              {service.tintGuideRequired && (
-                <div
-                  className="booking-field"
-                  style={{
-                    border: '1px solid #e6e0d8',
-                    borderRadius: 6,
-                    padding: 16,
-                    background: '#fffdfa',
-                  }}
-                >
-                  <h3 style={{ marginBottom: 8, fontSize: 16 }}>Hybrid tint preparation</h3>
-                  <p style={{ fontSize: 14, color: 'var(--sb-grey)', marginBottom: 12 }}>
-                    By booking, you confirm you have read and understood the pre-appointment guide
-                    and will disclose relevant conditions to the artist.
-                  </p>
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: 10,
-                      fontSize: 14,
-                      color: '#252321',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={consent}
-                      onChange={(e) => setConsent(e.target.checked)}
-                      style={{ width: 18, height: 18, marginTop: 2, accentColor: '#101010' }}
-                    />
-                    I have read and understood the guide and will disclose relevant concerns to the
-                    artist.
-                  </label>
-                </div>
-              )}
-            </>
-          )}
-
-          {step === 4 && needsQuestionnaire && (
+          {step === STEP_QUESTIONNAIRE && needsQuestionnaire && (
             <>
               <SectionHeading align="left" as="h1">
                 Skin &amp; health <em>questionnaire</em>
@@ -803,7 +685,7 @@ export function BookingFlow() {
             </>
           )}
 
-          {step === photoStepId && (
+          {step === STEP_PHOTOS && showPhotos && (
             <>
               <SectionHeading align="left" as="h1">
                 Brow <em>photos.</em>
@@ -866,6 +748,149 @@ export function BookingFlow() {
             </>
           )}
 
+          {step === STEP_DATETIME && (
+            <>
+              <SectionHeading align="left" as="h1">
+                Pick your <em>date and time.</em>
+              </SectionHeading>
+              <p className="booking-sub">Select a day and an available appointment slot.</p>
+              <div className="booking-field">
+                <label>Appointment date</label>
+                <div className="times">
+                  {dateOptions.map(({ date: d, blocked }) => (
+                    <button
+                      key={d}
+                      type="button"
+                      className={`time-chip ${date === d ? 'selected' : ''} ${
+                        blocked ? 'unavailable' : ''
+                      }`}
+                      onClick={() => {
+                        if (blocked) {
+                          setApiError('Bookings for December are currently unavailable.');
+                          return;
+                        }
+                        setDate(d);
+                        setTime('');
+                      }}
+                      style={{ minHeight: 44, fontSize: 16 }}
+                    >
+                      {new Date(d + 'T00:00:00').toLocaleDateString(undefined, {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                      })}
+                      {blocked && <span className="unavailable-label">Unavailable</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="booking-field">
+                <label>Appointment time</label>
+                <div className="times">
+                  {date ? (
+                    available.length ? (
+                      available.map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          className={`time-chip ${time === t ? 'selected' : ''}`}
+                          onClick={() => setTime(t)}
+                          style={{ minHeight: 44, fontSize: 16 }}
+                        >
+                          {timeLabel(t)}
+                        </button>
+                      ))
+                    ) : (
+                      <p className="no-slots">
+                        No available times right now. Please check back soon or contact the studio.
+                      </p>
+                    )
+                  ) : (
+                    <p className="no-slots">Choose a date to view times.</p>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+
+          {step === STEP_DETAILS && (
+            <>
+              <SectionHeading align="left" as="h1">
+                A few <em>details, please.</em>
+              </SectionHeading>
+              <p className="booking-sub">Tell us how to reach you about your appointment.</p>
+              <div className="booking-field">
+                <label htmlFor="name">Full name</label>
+                <input
+                  id="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Your full name"
+                  style={{ minHeight: 44, fontSize: 16 }}
+                />
+              </div>
+              <div className="contact-fields">
+                <div className="booking-field">
+                  <label htmlFor="email">Email address</label>
+                  <input
+                    id="email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    style={{ minHeight: 44, fontSize: 16 }}
+                  />
+                </div>
+                <div className="booking-field">
+                  <label htmlFor="phone">Phone number</label>
+                  <input
+                    id="phone"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+233 ..."
+                    style={{ minHeight: 44, fontSize: 16 }}
+                  />
+                </div>
+              </div>
+              {service.tintGuideRequired && (
+                <div
+                  className="booking-field"
+                  style={{
+                    border: '1px solid #e6e0d8',
+                    borderRadius: 6,
+                    padding: 16,
+                    background: '#fffdfa',
+                  }}
+                >
+                  <h3 style={{ marginBottom: 8, fontSize: 16 }}>Hybrid tint preparation</h3>
+                  <p style={{ fontSize: 14, color: 'var(--sb-grey)', marginBottom: 12 }}>
+                    By booking, you confirm you have read and understood the pre-appointment guide
+                    and will disclose relevant conditions to the artist.
+                  </p>
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 10,
+                      fontSize: 14,
+                      color: '#252321',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={consent}
+                      onChange={(e) => setConsent(e.target.checked)}
+                      style={{ width: 18, height: 18, marginTop: 2, accentColor: '#101010' }}
+                    />
+                    I have read and understood the guide and will disclose relevant concerns to the
+                    artist.
+                  </label>
+                </div>
+              )}
+            </>
+          )}
+
           {isReviewStep && !done && (
             <>
               <SectionHeading align="left" as="h1">
@@ -894,7 +919,7 @@ export function BookingFlow() {
                   <button
                     type="button"
                     className="btn-link"
-                    onClick={() => setStep(1)}
+                    onClick={() => setStep(STEP_SERVICE)}
                     style={{ minHeight: 44 }}
                   >
                     Edit
@@ -905,37 +930,39 @@ export function BookingFlow() {
                 </p>
               </div>
 
-              <div
-                className="booking-field"
-                style={{
-                  border: '1px solid #e6e0d8',
-                  borderRadius: 6,
-                  padding: 16,
-                  background: '#fffdfa',
-                }}
-              >
+              {stepOrder.includes(STEP_DATETIME) && (
                 <div
+                  className="booking-field"
                   style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: 10,
+                    border: '1px solid #e6e0d8',
+                    borderRadius: 6,
+                    padding: 16,
+                    background: '#fffdfa',
                   }}
                 >
-                  <b style={{ fontSize: 16 }}>Date &amp; time</b>
-                  <button
-                    type="button"
-                    className="btn-link"
-                    onClick={() => setStep(2)}
-                    style={{ minHeight: 44 }}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 10,
+                    }}
                   >
-                    Edit
-                  </button>
+                    <b style={{ fontSize: 16 }}>Date &amp; time</b>
+                    <button
+                      type="button"
+                      className="btn-link"
+                      onClick={() => setStep(STEP_DATETIME)}
+                      style={{ minHeight: 44 }}
+                    >
+                      Edit
+                    </button>
+                  </div>
+                  <p style={{ fontSize: 16 }}>
+                    {dateLabel(date)} · {timeLabel(time)}
+                  </p>
                 </div>
-                <p style={{ fontSize: 16 }}>
-                  {dateLabel(date)} · {timeLabel(time)}
-                </p>
-              </div>
+              )}
 
               <div
                 className="booking-field"
@@ -958,7 +985,7 @@ export function BookingFlow() {
                   <button
                     type="button"
                     className="btn-link"
-                    onClick={() => setStep(3)}
+                    onClick={() => setStep(STEP_DETAILS)}
                     style={{ minHeight: 44 }}
                   >
                     Edit
@@ -991,7 +1018,7 @@ export function BookingFlow() {
                     <button
                       type="button"
                       className="btn-link"
-                      onClick={() => setStep(4)}
+                      onClick={() => setStep(STEP_QUESTIONNAIRE)}
                       style={{ minHeight: 44 }}
                     >
                       Edit
@@ -1037,7 +1064,7 @@ export function BookingFlow() {
                     <button
                       type="button"
                       className="btn-link"
-                      onClick={() => setStep(photoStepId!)}
+                      onClick={() => setStep(STEP_PHOTOS)}
                       style={{ minHeight: 44 }}
                     >
                       Edit
@@ -1138,7 +1165,7 @@ export function BookingFlow() {
 
           {!done && !isReviewStep && (
             <div className="booking-actions">
-              {step > 1 && (
+              {showBack && (
                 <button
                   type="button"
                   className="btn btn-ghost"

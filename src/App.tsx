@@ -11,6 +11,9 @@ const Guide = lazy(() => import('./pages/Guide').then((module) => ({ default: mo
 const BookingFlow = lazy(() =>
   import('./components/BookingFlow').then((module) => ({ default: module.BookingFlow })),
 );
+const ClientTypeSelector = lazy(() =>
+  import('./pages/ClientTypeSelector').then((module) => ({ default: module.ClientTypeSelector })),
+);
 const Confirmation = lazy(() =>
   import('./pages/Confirmation').then((module) => ({ default: module.Confirmation })),
 );
@@ -99,7 +102,9 @@ function AppShell() {
           <Route path="/" element={<Home />} />
           <Route path="/services" element={<Services />} />
           <Route path="/guide" element={<Guide />} />
-          <Route path="/book" element={<BookingFlow />} />
+          <Route path="/book" element={<ClientTypeSelector />} />
+          <Route path="/book/new" element={<BookingFlow />} />
+          <Route path="/book/returning" element={<BookingFlow />} />
           <Route path="/book/:serviceId" element={<BookingFlow />} />
           <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
           <Route path="/admin/:section" element={<Admin />} />
