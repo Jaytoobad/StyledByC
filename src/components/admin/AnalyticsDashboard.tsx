@@ -110,7 +110,7 @@ export function AnalyticsDashboard({ stats, bookings }: AnalyticsProps) {
           <div className="chart-container">
             <h3 className="chart-title">Bookings over time</h3>
             <div className="sparkline-container">
-              {bookingsByDate.map((d, i) => {
+              {bookingsByDate.map((d) => {
                 const height = Math.max(10, Math.round((d.bookings / maxBookings) * 60));
                 return (
                   <div
@@ -138,7 +138,7 @@ export function AnalyticsDashboard({ stats, bookings }: AnalyticsProps) {
           <div className="chart-container">
             <h3 className="chart-title">Revenue over time</h3>
             <div className="sparkline-container">
-              {bookingsByDate.map((d, i) => {
+              {bookingsByDate.map((d) => {
                 const height = Math.max(10, Math.round((d.revenue / maxRevenue) * 60));
                 return (
                   <div
@@ -173,7 +173,6 @@ export function AnalyticsDashboard({ stats, bookings }: AnalyticsProps) {
           <div className="services-grid">
             {serviceData.map((item) => {
               const pct = Math.round((item.count / maxCount) * 100);
-              const height = Math.max(20, Math.round((item.count / maxCount) * 60));
               return (
                 <div key={item.name} className="service-stat-row">
                   <div className="service-name">{item.name}</div>
@@ -202,7 +201,6 @@ export function AnalyticsDashboard({ stats, bookings }: AnalyticsProps) {
               .map(([key, label]) => {
                 const count = statusCounts[key] || 0;
                 const pct = Math.round((count / total) * 100);
-                const height = Math.max(20, Math.round((count / maxCount) * 60));
                 return (
                   <div key={key} className="status-dist-row">
                     <div className="status-label">{label}</div>
