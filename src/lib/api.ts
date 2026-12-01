@@ -45,6 +45,7 @@ export type BookingResponse = {
     date: string;
     time: string;
     payToken?: string;
+    clientType?: string;
   };
   error?: string;
 };
@@ -61,6 +62,7 @@ export type BookingPayload = {
   amountPaid?: number;
   balanceDue?: number;
   paymentStatus?: string;
+  clientType?: string;
 };
 
 export async function submitBooking(payload: BookingPayload): Promise<BookingResponse> {
@@ -134,6 +136,7 @@ export type AdminBooking = {
   name: string;
   email: string;
   phone: string;
+  clientType?: string;
   service: string;
   date: string;
   time: string;

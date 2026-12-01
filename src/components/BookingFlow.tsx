@@ -53,6 +53,7 @@ type LocalBooking = {
   balanceDue?: number;
   paymentStatus?: string;
   payToken?: string;
+  clientType?: string;
 };
 
 const getBookings = (): LocalBooking[] => {
@@ -383,6 +384,7 @@ export function BookingFlow() {
         email: email.trim(),
         phone: phone.trim(),
         note: '',
+        clientType: clientType,
         questionnaire: questionnairePayload,
         policyAccepted: true,
         policyVersion: POLICY_VERSION,
@@ -440,6 +442,7 @@ export function BookingFlow() {
         balanceDue: result.booking.price,
         paymentStatus: 'Unpaid',
         payToken: result.booking.payToken || undefined,
+        clientType,
       };
       const all = [booking, ...getBookings()];
       try {
@@ -1296,6 +1299,8 @@ export function BookingFlow() {
                 </dd>
                 <dt>Status</dt>
                 <dd>{done.status}</dd>
+                <dt>Client type</dt>
+                <dd>{done.clientType === 'returning' ? 'Returning client' : 'New client'}</dd>
               </dl>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 24 }}>

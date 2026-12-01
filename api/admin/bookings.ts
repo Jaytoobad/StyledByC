@@ -55,6 +55,7 @@ function mapRow(r: any) {
     name: r.name,
     email: r.email,
     phone: r.phone,
+    clientType: r.clientType || undefined,
     service: r.serviceName,
     date:
       r.approvedSlotDate?.toISOString?.().slice(0, 10) ||

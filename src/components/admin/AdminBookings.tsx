@@ -31,6 +31,7 @@ export interface AdminBookingsProps {
   priceText: (p: any) => string;
   statusColor: (s: string) => string;
   paymentColor: (s: string) => string;
+  clientTypeColor: (t: string) => string;
   page: number;
   pageSize: number;
   totalPages: number;
@@ -69,6 +70,7 @@ export function AdminBookings(props: AdminBookingsProps) {
     priceText,
     statusColor,
     paymentColor,
+    clientTypeColor,
     page,
     pageSize,
     totalPages,
@@ -201,6 +203,7 @@ export function AdminBookings(props: AdminBookingsProps) {
               <th className="admin-th admin-th-ref">Ref</th>
               <th className="admin-th admin-th-customer">Customer</th>
               <th className="admin-th admin-th-service">Service</th>
+              <th className="admin-th admin-th-client">Client</th>
               <th className="admin-th admin-th-date">Date &amp; Time</th>
               <th className="admin-th admin-th-price">Price</th>
               <th className="admin-th admin-th-payment">Payment</th>
@@ -218,6 +221,11 @@ export function AdminBookings(props: AdminBookingsProps) {
                   <div className="admin-meta">{dash(b.phone)}</div>
                 </td>
                 <td className="admin-td admin-td-service">{dash(b.service)}</td>
+                <td className="admin-td admin-td-client">
+                  <span className={`admin-badge ${clientTypeColor(b.clientType || 'new')}`}>
+                    {b.clientType === 'returning' ? 'Returning' : 'New'}
+                  </span>
+                </td>
                 <td className="admin-td admin-td-date">
                   <div className="admin-date-main">{dash(b.date)}</div>
                   <div className="admin-meta">{dash(b.time)}</div>
@@ -309,6 +317,12 @@ export function AdminBookings(props: AdminBookingsProps) {
             <div className="admin-mobile-row">
               <div className="admin-meta">
                 <strong>Service:</strong> {dash(b.service)}
+              </div>
+              <div className="admin-meta">
+                <strong>Client:</strong>
+                <span className={`admin-badge ${clientTypeColor(b.clientType || 'new')}`}>
+                  {b.clientType === 'returning' ? 'Returning' : 'New'}
+                </span>
               </div>
               <div className="admin-meta">
                 <strong>Date:</strong> {dash(b.date)} {dash(b.time)}

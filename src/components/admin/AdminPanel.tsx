@@ -735,6 +735,12 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
     return 'admin-badge-unpaid';
   };
 
+  const clientTypeColor = (t: string) => {
+    const l = (t || '').toLowerCase();
+    if (l === 'returning') return 'admin-badge-approved';
+    return 'admin-badge-pending';
+  };
+
   const clearFilters = () => {
     setSearch('');
     setStatusFilter('all');
@@ -960,6 +966,7 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
               priceText={priceText}
               statusColor={statusColor}
               paymentColor={paymentColor}
+              clientTypeColor={clientTypeColor}
               page={page}
               pageSize={pageSize}
               totalPages={totalPages}
@@ -1115,6 +1122,12 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
                     <p>
                       <strong>Service:</strong> {bookingDetails.booking.service} · GH₵
                       {Number(bookingDetails.booking.price || 0).toFixed(2)}
+                    </p>
+                    <p>
+                      <strong>Client type:</strong>{' '}
+                      {bookingDetails.booking.clientType === 'returning'
+                        ? 'Returning client'
+                        : 'New client'}
                     </p>
                     <p>
                       <strong>Appointment:</strong> {bookingDetails.booking.date}{' '}

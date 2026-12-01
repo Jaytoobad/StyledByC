@@ -35,6 +35,7 @@ export const bookings = pgTable(
     name: text('name').notNull(),
     email: text('email').notNull(),
     phone: text('phone').notNull(),
+    clientType: text('client_type').notNull().default('new'),
     serviceId: text('service_id').notNull(),
     serviceName: text('service_name').notNull(),
     servicePriceGhs: integer('service_price_ghs').notNull(),

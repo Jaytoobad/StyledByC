@@ -272,16 +272,18 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const validation = validateInput(input, serviceCatalog);
   if (validation.ok === false)
     return sendJson(res, 400, { ok: false, error: validation.errors.join(' ') });
-  const { serviceId, date, time, name, email, phone, photos, questionnaire } = validation.data as {
-    serviceId: unknown;
-    date: string;
-    time: string;
-    name: string;
-    email: string;
-    phone: string;
-    photos: PhotoInput[];
-    questionnaire: unknown;
-  };
+  const { serviceId, date, time, name, email, phone, photos, questionnaire, clientType } =
+    validation.data as {
+      serviceId: unknown;
+      date: string;
+      time: string;
+      name: string;
+      email: string;
+      phone: string;
+      photos: PhotoInput[];
+      questionnaire: unknown;
+      clientType?: string;
+    };
   const service = serviceCatalog.find((s) => s.id === serviceId);
   if (!service) {
     if (serviceCatalog !== configServices) {
@@ -386,6 +388,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           name: String(name).trim(),
           email: String(email).trim(),
           phone: String(phone).trim(),
+          clientType: clientType || 'new',
           serviceId: String(serviceId),
           serviceName: service.name,
           servicePriceGhs: service.price,
