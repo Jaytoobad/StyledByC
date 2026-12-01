@@ -219,9 +219,13 @@ export function BookingFlow() {
   }, [serviceId, searchParams]);
 
   useEffect(() => {
+    const isClientTypeRoute = ['new', 'returning', 'guest'].includes(String(serviceId));
     const s = serviceList.find((x) => x.id === serviceId);
-    if (s) {
-      setService(s);
+    // On client-type routes there is no matching service ID; pick a default and proceed.
+    if (s || isClientTypeRoute) {
+      setService(
+        s || serviceList.find((item) => !isWhatsAppOnlyService(item.id)) || serviceList[0],
+      );
       setStep(STEP_SERVICE);
       setDate('');
       setTime('');
