@@ -202,25 +202,6 @@ textarea {
   cursor: not-allowed;
 }
 
-.btn-outline {
-  background: transparent;
-  color: var(--sb-black);
-  border-color: var(--sb-border);
-}
-
-.btn-outline:hover {
-  background: var(--sb-ivory);
-  border-color: var(--sb-accent);
-  color: var(--sb-black);
-}
-
-.btn-outline:disabled {
-  background: transparent;
-  border-color: var(--sb-border);
-  color: rgba(0, 0, 0, 0.3);
-  cursor: not-allowed;
-}
-
 .btn-link {
   background: none;
   border: none;
@@ -3781,22 +3762,6 @@ body.menu-open {
   background: var(--sb-ivory);
   border-color: var(--sb-accent);
   color: var(--sb-black);
-}
-
-.selector-card.btn-outline {
-  background: var(--sb-white);
-  color: var(--sb-black);
-  border-color: var(--sb-border);
-}
-
-.selector-card.btn-outline:hover {
-  background: var(--sb-ivory);
-  border-color: var(--sb-accent);
-  color: var(--sb-black);
-}
-
-.selector-card.btn-outline .selector-icon {
-  background: var(--sb-accent);
 }
 
 .selector-icon {

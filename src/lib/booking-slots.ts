@@ -1,4 +1,4 @@
-import { BOOKING_SLOT_DURATION_MINUTES, BOOKING_START_TIMES } from '../config/booking.js';
+import { BOOKING_SLOT_DURATION_MINUTES, getBookingStartTimes } from '../config/booking.js';
 
 type AvailabilityInterval = {
   startTime: string;
@@ -11,8 +11,9 @@ function timeToMinutes(time: string): number | null {
   return Number(match[1]) * 60 + Number(match[2]);
 }
 
-export function isAllowedBookingTime(time: string): boolean {
-  return BOOKING_START_TIMES.some((startTime) => startTime === time);
+export function isAllowedBookingTime(time: string, dateStr?: string): boolean {
+  const startTimes = dateStr ? getBookingStartTimes(dateStr) : ['11:00', '13:30', '15:30'];
+  return startTimes.some((startTime) => startTime === time);
 }
 
 export function availabilityCoversBooking(

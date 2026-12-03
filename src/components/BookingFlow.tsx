@@ -13,7 +13,7 @@ import {
   RESERVATION_FEE_GHS,
   PAYMENT_WINDOW_MINUTES,
   AVAILABILITY_FALLBACK,
-  BOOKING_START_TIMES,
+  getBookingStartTimes,
   isBlockedMonth,
 } from '../config/booking';
 import { isAllowedBookingTime } from '../lib/booking-slots';
@@ -244,7 +244,7 @@ export function BookingFlow() {
     }
   }, [serviceId, serviceList]);
 
-  const allSlots = useMemo(() => [...BOOKING_START_TIMES], []);
+  const allSlots = useMemo(() => (date ? getBookingStartTimes(date) : []), [date]);
   const [available, setAvailable] = useState<string[]>([]);
   const availabilityCache = useRef<Map<string, string[]>>(new Map());
 
@@ -270,7 +270,7 @@ export function BookingFlow() {
           r.ok && data.slots
             ? data.slots
                 .map((s) => s.startTime)
-                .filter((startTime) => isAllowedBookingTime(startTime))
+                .filter((startTime) => isAllowedBookingTime(startTime, date))
             : allSlots;
         availabilityCache.current.set(date, slots);
         if (!cancelled) setAvailable(slots);

@@ -11,10 +11,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { and, eq, gte, lt, or } from 'drizzle-orm';
 import { db } from '../src/db/index.js';
 import { availability, bookings } from '../src/db/schema.js';
-import { BOOKING_START_TIMES } from '../src/config/booking.js';
 import { isBlockedMonth } from '../src/config/booking.js';
 import { availabilityCoversBooking, bookingSlotEndTime } from '../src/lib/booking-slots.js';
-import { OPEN_DAYS_CLIENT, AVAILABILITY_FALLBACK } from '../src/config/booking.js';
+import {
+  OPEN_DAYS_CLIENT,
+  AVAILABILITY_FALLBACK,
+  getBookingStartTimes,
+} from '../src/config/booking.js';
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
@@ -118,7 +121,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     startTime: slot.startTime,
     endTime: slot.endTime,
   }));
-  const availableTimes = BOOKING_START_TIMES.filter(
+  const availableTimes = getBookingStartTimes(dateStr).filter(
     (time) => availabilityCoversBooking(time, openIntervals) && !takenTimes.has(time),
   );
 

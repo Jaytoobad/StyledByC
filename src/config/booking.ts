@@ -1,6 +1,15 @@
 export const RESERVATION_FEE_GHS = 100;
 export const PAYMENT_WINDOW_MINUTES = 30;
-export const BOOKING_START_TIMES = ['13:30', '15:30'] as const;
+export const MONDAY_START_TIMES = ['11:00', '13:30', '15:30'] as const;
+export const TUE_FRI_START_TIMES = ['13:30', '15:30'] as const;
+
+export function getBookingStartTimes(dateStr: string): string[] {
+  const d = new Date(`${dateStr}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return [...TUE_FRI_START_TIMES];
+  const day = d.getUTCDay();
+  if (day === 1) return [...MONDAY_START_TIMES];
+  return [...TUE_FRI_START_TIMES];
+}
 export const BOOKING_SLOT_DURATION_MINUTES = 60;
 export const BROW_QUESTIONNAIRE_ITEMS = [
   'Using acne medication (e.g., Accutane, prescription creams)',
@@ -36,5 +45,5 @@ export const AVAILABILITY_FALLBACK = {
   closingTime: '17:00',
   stepMinutes: 60,
   daysAhead: 30,
-  blockedDates: ['2026-11-26', '2026-11-27'],
+  blockedDates: ['2026-11-26', '2026-11-27', '2026-12-09'],
 };
