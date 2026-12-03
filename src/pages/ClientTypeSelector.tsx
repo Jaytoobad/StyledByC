@@ -22,7 +22,7 @@ export function ClientTypeSelector() {
         <div className="selector-options">
           <button
             type="button"
-            className="btn btn-primary selector-card"
+            className="btn btn-secondary selector-card"
             onClick={() => {
               const q = service ? `?service=${encodeURIComponent(service)}` : '';
               navigate(`/book/new${q}`);
