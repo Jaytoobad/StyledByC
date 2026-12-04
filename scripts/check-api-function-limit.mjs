@@ -26,9 +26,9 @@ async function findFunctions(directory) {
 }
 
 const functions = await findFunctions(apiRoot);
-console.log(`Vercel API functions: ${functions.length}/20`);
-if (functions.length > 20) {
-  console.error(`API function limit exceeded by ${functions.length - 20}:`);
+console.log(`Vercel API functions: ${functions.length}/12`);
+if (functions.length > 12) {
+  console.error(`API function limit exceeded by ${functions.length - 12}:`);
   for (const path of functions) console.error(`  ${relative(apiRoot, path)}`);
   process.exitCode = 1;
 }

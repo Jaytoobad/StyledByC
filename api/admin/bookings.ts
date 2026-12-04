@@ -14,7 +14,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { and, desc, eq, gte, ilike, lt, or, sql } from 'drizzle-orm';
 import { db } from '../../src/db/index.js';
-import { bookings, bookingPhotos, adminAuditLogs } from '../../src/db/schema.js';
+import { bookings, bookingPhotos, adminAuditLogs, availability } from '../../src/db/schema.js';
 import { authorize, validateCsrf } from '../_lib/admin-auth.js';
 import { sendSms } from '../_lib/sms.js';
 import { checkRateLimit } from '../_lib/rate-limit.js';
@@ -28,6 +28,11 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(JSON.stringify(body));
+}
+
+function looksLikeDate(s: string | null): boolean {
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  return !Number.isNaN(new Date(s + 'T00:00:00Z').getTime());
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -129,6 +134,37 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     } catch (e) {
       console.error('[admin/bookings] details error:', e);
       return sendJson(res, 500, { ok: false, error: 'Failed to load booking.' });
+    }
+  }
+
+  if (action === 'availability-list') {
+    const date = url.searchParams.get('date');
+    const from = url.searchParams.get('from');
+    const to = url.searchParams.get('to');
+    const conditions: any[] = [];
+    if (date && looksLikeDate(date)) {
+      const start = new Date(`${date}T00:00:00Z`);
+      const end = new Date(start);
+      end.setUTCDate(end.getUTCDate() + 1);
+      conditions.push(and(gte(availability.date, start), lt(availability.date, end)));
+    } else if (from && looksLikeDate(from) && to && looksLikeDate(to)) {
+      conditions.push(
+        and(
+          gte(availability.date, new Date(`${from}T00:00:00Z`)),
+          lt(availability.date, new Date(`${to}T00:00:00Z`)),
+        ),
+      );
+    }
+    try {
+      const rows = await db
+        .select()
+        .from(availability)
+        .where(conditions.length ? and(...conditions) : undefined)
+        .orderBy(availability.date, availability.startTime);
+      return sendJson(res, 200, { ok: true, availability: rows });
+    } catch (e) {
+      console.error('[admin/bookings] availability list error:', e);
+      return sendJson(res, 500, { ok: false, error: 'Failed to list availability.' });
     }
   }
 
@@ -716,6 +752,107 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     } catch (e) {
       console.error('[admin/bookings] update-notes error:', e);
       return sendJson(res, 500, { ok: false, error: 'Failed to save notes.' });
+    }
+  }
+
+  if (postAction === 'availability-upsert') {
+    const date = String(input.date || '').trim();
+    const startTime = String(input.startTime || '').trim();
+    const endTime = String(input.endTime || '').trim();
+    const isOpen = input.isOpen !== false;
+    if (!looksLikeDate(date)) {
+      return sendJson(res, 400, { ok: false, error: 'A valid date is required.' });
+    }
+    if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(startTime)) {
+      return sendJson(res, 400, { ok: false, error: 'A valid start time is required.' });
+    }
+    if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(endTime)) {
+      return sendJson(res, 400, { ok: false, error: 'A valid end time is required.' });
+    }
+    const start = new Date(`${date}T00:00:00Z`);
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 1);
+    try {
+      const [existing] = await db
+        .select()
+        .from(availability)
+        .where(
+          and(
+            gte(availability.date, start),
+            lt(availability.date, end),
+            eq(availability.startTime, startTime),
+            eq(availability.endTime, endTime),
+          ),
+        )
+        .limit(1);
+      let result;
+      if (existing) {
+        [result] = await db
+          .update(availability)
+          .set({ isOpen })
+          .where(eq(availability.id, existing.id))
+          .returning();
+      } else {
+        [result] = await db
+          .insert(availability)
+          .values({ date: start, startTime, endTime, isOpen })
+          .returning();
+      }
+      return sendJson(res, 200, { ok: true, availability: result });
+    } catch (e) {
+      console.error('[admin/bookings] availability upsert error:', e);
+      return sendJson(res, 500, { ok: false, error: 'Failed to save availability.' });
+    }
+  }
+
+  if (postAction === 'availability-delete') {
+    const id = String(input.id || '').trim();
+    const date = String(input.date || '').trim();
+    if (id) {
+      try {
+        await db.delete(availability).where(eq(availability.id, id));
+        return sendJson(res, 200, { ok: true, deleted: id });
+      } catch (e) {
+        console.error('[admin/bookings] availability delete error:', e);
+        return sendJson(res, 500, { ok: false, error: 'Failed to delete availability.' });
+      }
+    }
+    if (date && looksLikeDate(date)) {
+      const start = new Date(`${date}T00:00:00Z`);
+      const end = new Date(start);
+      end.setUTCDate(end.getUTCDate() + 1);
+      try {
+        await db
+          .delete(availability)
+          .where(and(gte(availability.date, start), lt(availability.date, end)));
+        return sendJson(res, 200, { ok: true, deletedDate: date });
+      } catch (e) {
+        console.error('[admin/bookings] availability delete-by-date error:', e);
+        return sendJson(res, 500, { ok: false, error: 'Failed to delete availability.' });
+      }
+    }
+    return sendJson(res, 400, { ok: false, error: 'An id or date is required.' });
+  }
+
+  if (postAction === 'availability-toggle') {
+    const id = String(input.id || '').trim();
+    const isOpen = input.isOpen === true;
+    if (!id) {
+      return sendJson(res, 400, { ok: false, error: 'An id is required.' });
+    }
+    try {
+      const [result] = await db
+        .update(availability)
+        .set({ isOpen })
+        .where(eq(availability.id, id))
+        .returning();
+      if (!result) {
+        return sendJson(res, 404, { ok: false, error: 'Availability slot not found.' });
+      }
+      return sendJson(res, 200, { ok: true, availability: result });
+    } catch (e) {
+      console.error('[admin/bookings] availability toggle error:', e);
+      return sendJson(res, 500, { ok: false, error: 'Failed to toggle availability.' });
     }
   }
 

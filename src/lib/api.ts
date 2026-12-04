@@ -892,8 +892,8 @@ export type AvailabilityUpsertResponse = {
 };
 
 export async function adminListAvailability(date?: string): Promise<AvailabilityListResponse> {
-  let url = '/api/admin/availability';
-  if (date) url += `?date=${encodeURIComponent(date)}`;
+  let url = '/api/admin/bookings?action=availability-list';
+  if (date) url += `&date=${encodeURIComponent(date)}`;
   let res: Response;
   try {
     res = await fetch(url, { method: 'GET', credentials: 'include' });
@@ -917,11 +917,11 @@ export async function adminUpsertAvailability(input: {
 }): Promise<AvailabilityUpsertResponse> {
   let res: Response;
   try {
-    res = await fetch('/api/admin/availability', {
+    res = await fetch('/api/admin/bookings', {
       method: 'POST',
       credentials: 'include',
       headers: jsonHeaders(),
-      body: JSON.stringify({ action: 'upsert', ...input }),
+      body: JSON.stringify({ action: 'availability-upsert', ...input }),
     });
   } catch {
     return { ok: false, error: 'Network error.' };
@@ -940,11 +940,11 @@ export async function adminDeleteAvailability(
 ): Promise<{ ok: boolean; error?: string }> {
   let res: Response;
   try {
-    res = await fetch('/api/admin/availability', {
+    res = await fetch('/api/admin/bookings', {
       method: 'POST',
       credentials: 'include',
       headers: jsonHeaders(),
-      body: JSON.stringify({ action: 'delete', id }),
+      body: JSON.stringify({ action: 'availability-delete', id }),
     });
   } catch {
     return { ok: false, error: 'Network error.' };
@@ -964,11 +964,11 @@ export async function adminToggleAvailability(
 ): Promise<AvailabilityUpsertResponse> {
   let res: Response;
   try {
-    res = await fetch('/api/admin/availability', {
+    res = await fetch('/api/admin/bookings', {
       method: 'POST',
       credentials: 'include',
       headers: jsonHeaders(),
-      body: JSON.stringify({ action: 'toggle', id, isOpen }),
+      body: JSON.stringify({ action: 'availability-toggle', id, isOpen }),
     });
   } catch {
     return { ok: false, error: 'Network error.' };
