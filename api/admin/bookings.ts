@@ -137,7 +137,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
   }
 
-  if (action === 'availability-list') {
+  if (method === 'GET' && action === 'availability-list') {
+    const auth = await authorize(req);
+    if (!auth.authorized) {
+      return sendJson(res, 401, { ok: false, error: 'Unauthorized' });
+    }
     const date = url.searchParams.get('date');
     const from = url.searchParams.get('from');
     const to = url.searchParams.get('to');
