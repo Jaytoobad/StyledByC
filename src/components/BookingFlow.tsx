@@ -14,7 +14,6 @@ import {
   PAYMENT_WINDOW_MINUTES,
   AVAILABILITY_FALLBACK,
   getBookingStartTimes,
-  isBlockedMonth,
 } from '../config/booking';
 import { isAllowedBookingTime } from '../lib/booking-slots';
 import { startOfDayUTC, addDaysUTC } from '../lib/timezone';
@@ -294,7 +293,7 @@ export function BookingFlow() {
         AVAILABILITY_FALLBACK.openDays.includes(d.getUTCDay()) &&
         !AVAILABILITY_FALLBACK.blockedDates?.includes(dateStr);
       if (!isOpenDay) continue;
-      result.push({ date: dateStr, blocked: isBlockedMonth(dateStr) });
+      result.push({ date: dateStr, blocked: false });
     }
     return result;
   }, []);
@@ -340,10 +339,6 @@ export function BookingFlow() {
     if (step === STEP_DATETIME) {
       if (!date || !time) {
         setApiError('Please select a date and time to continue.');
-        return;
-      }
-      if (isBlockedMonth(date)) {
-        setApiError('Bookings for December are currently unavailable.');
         return;
       }
       setStep(stepOrder[currentIndex + 1] ?? STEP_SERVICE);
@@ -1067,10 +1062,6 @@ export function BookingFlow() {
                         blocked ? 'unavailable' : ''
                       }`}
                       onClick={() => {
-                        if (blocked) {
-                          setApiError('Bookings for December are currently unavailable.');
-                          return;
-                        }
                         setDate(d);
                         setTime('');
                       }}
