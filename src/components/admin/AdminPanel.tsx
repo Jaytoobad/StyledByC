@@ -10,6 +10,7 @@ import { AdminOverview } from './AdminOverview';
 import { AnalyticsDashboard } from './AnalyticsDashboard';
 import { AdminCustomers } from './AdminCustomers';
 import { AdminSettings } from './AdminSettings';
+import { AdminAvailability } from './AdminAvailability';
 import {
   adminApproveBooking,
   adminCancelBooking,
@@ -1008,6 +1009,7 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
             <AdminPayments stats={stats} statsError={statsError} bookings={bookings} />
           )}
           {activeSection === 'settings' && <AdminSettings user={user} onLogout={handleLogout} />}
+          {activeSection === 'availability' && <AdminAvailability />}
           <div className="admin-footer-note">
             <span>Last updated: {lastUpdated || '-'}</span>
             {bookings.length > 500 && <span>Older bookings may load slower.</span>}

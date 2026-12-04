@@ -102,6 +102,7 @@ function AppShell() {
           <Route path="/book" element={<ClientTypeSelector />} />
           <Route path="/book/new" element={<BookingFlow />} />
           <Route path="/book/returning" element={<BookingFlow />} />
+          <Route path="/book/guest" element={<BookingFlow />} />
           <Route path="/book/:serviceId" element={<BookingFlow />} />
           <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
           <Route path="/admin/:section" element={<Admin />} />

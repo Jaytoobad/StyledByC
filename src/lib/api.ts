@@ -870,3 +870,114 @@ export async function adminGetStats(range: string = 'all'): Promise<AdminStats> 
   }
   return { ok: false, error: 'Unexpected response.' };
 }
+
+export type AvailabilityRow = {
+  id: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  isOpen: boolean;
+};
+
+export type AvailabilityListResponse = {
+  ok: boolean;
+  availability?: AvailabilityRow[];
+  error?: string;
+};
+
+export type AvailabilityUpsertResponse = {
+  ok: boolean;
+  availability?: AvailabilityRow;
+  error?: string;
+};
+
+export async function adminListAvailability(date?: string): Promise<AvailabilityListResponse> {
+  let url = '/api/admin/availability';
+  if (date) url += `?date=${encodeURIComponent(date)}`;
+  let res: Response;
+  try {
+    res = await fetch(url, { method: 'GET', credentials: 'include' });
+  } catch {
+    return { ok: false, error: 'Network error.' };
+  }
+  try {
+    const data = await res.json();
+    if (data && typeof data === 'object') return data as AvailabilityListResponse;
+  } catch (error) {
+    logApiResponseError(error);
+  }
+  return { ok: false, error: 'Unexpected response.' };
+}
+
+export async function adminUpsertAvailability(input: {
+  date: string;
+  startTime: string;
+  endTime: string;
+  isOpen?: boolean;
+}): Promise<AvailabilityUpsertResponse> {
+  let res: Response;
+  try {
+    res = await fetch('/api/admin/availability', {
+      method: 'POST',
+      credentials: 'include',
+      headers: jsonHeaders(),
+      body: JSON.stringify({ action: 'upsert', ...input }),
+    });
+  } catch {
+    return { ok: false, error: 'Network error.' };
+  }
+  try {
+    const data = await res.json();
+    if (data && typeof data === 'object') return data as AvailabilityUpsertResponse;
+  } catch (error) {
+    logApiResponseError(error);
+  }
+  return { ok: false, error: 'Unexpected response.' };
+}
+
+export async function adminDeleteAvailability(
+  id: string,
+): Promise<{ ok: boolean; error?: string }> {
+  let res: Response;
+  try {
+    res = await fetch('/api/admin/availability', {
+      method: 'POST',
+      credentials: 'include',
+      headers: jsonHeaders(),
+      body: JSON.stringify({ action: 'delete', id }),
+    });
+  } catch {
+    return { ok: false, error: 'Network error.' };
+  }
+  try {
+    const data = await res.json();
+    if (data && typeof data === 'object') return data as { ok: boolean; error?: string };
+  } catch (error) {
+    logApiResponseError(error);
+  }
+  return { ok: false, error: 'Unexpected response.' };
+}
+
+export async function adminToggleAvailability(
+  id: string,
+  isOpen: boolean,
+): Promise<AvailabilityUpsertResponse> {
+  let res: Response;
+  try {
+    res = await fetch('/api/admin/availability', {
+      method: 'POST',
+      credentials: 'include',
+      headers: jsonHeaders(),
+      body: JSON.stringify({ action: 'toggle', id, isOpen }),
+    });
+  } catch {
+    return { ok: false, error: 'Network error.' };
+  }
+  try {
+    const data = await res.json();
+    if (data && typeof data === 'object') return data as AvailabilityUpsertResponse;
+  } catch (error) {
+    logApiResponseError(error);
+  }
+  return { ok: false, error: 'Unexpected response.' };
+}

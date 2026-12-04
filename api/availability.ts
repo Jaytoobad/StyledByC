@@ -3,21 +3,17 @@
  *
  * GET /api/availability?date=YYYY-MM-DD
  *
- * Served from the Neon availability table (seeded for the next 30 days,
- * Mon-Sat 09:00-17:00 hourly). Confirmed booking times are excluded.
+ * Served from the Neon availability table. Confirmed booking times are excluded.
+ * Availability is controlled entirely by the admin Availability screen; there are
+ * no hardcoded blocked months or dates here.
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { and, eq, gte, lt, or } from 'drizzle-orm';
 import { db } from '../src/db/index.js';
 import { availability, bookings } from '../src/db/schema.js';
-import { isBlockedMonth } from '../src/config/booking.js';
 import { availabilityCoversBooking, bookingSlotEndTime } from '../src/lib/booking-slots.js';
-import {
-  OPEN_DAYS_CLIENT,
-  AVAILABILITY_FALLBACK,
-  getBookingStartTimes,
-} from '../src/config/booking.js';
+import { getBookingStartTimes } from '../src/config/booking.js';
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
@@ -43,12 +39,6 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
   const dateStr: string = date!;
 
-  // December bookings are temporarily unavailable. Return no slots so the
-  // frontend cannot offer December dates, and direct API calls get nothing.
-  if (isBlockedMonth(dateStr)) {
-    return sendJson(res, 200, { ok: true, date: dateStr, slots: [] });
-  }
-
   const startOfDay = new Date(`${dateStr}T00:00:00Z`);
   const endOfDay = new Date(startOfDay);
   endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
@@ -65,18 +55,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     )
     .orderBy(availability.startTime);
 
-  if (slots.length === 0) {
-    const requested = new Date(`${dateStr}T00:00:00Z`);
-    const dayOfWeek = requested.getUTCDay();
-    const isOpenDay =
-      OPEN_DAYS_CLIENT.includes(dayOfWeek) &&
-      !AVAILABILITY_FALLBACK.blockedDates?.includes(dateStr);
-    if (isOpenDay) {
-      console.error(
-        `[availability] No availability rows found for ${dateStr} (open day). Seed the availability table: run scripts/seed-availability.ts or the /api/cron/seed-availability cron.`,
-      );
-    }
-  }
+  const openIntervals = slots.map((slot) => ({
+    startTime: slot.startTime,
+    endTime: slot.endTime,
+  }));
 
   const { expireIfNeeded } = await import('../src/lib/expire.js');
   const takenCandidates = await db
@@ -117,10 +99,6 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     );
   const takenTimes = new Set(taken.map((r: any) => r.approvedSlotTime).filter(Boolean));
 
-  const openIntervals = slots.map((slot) => ({
-    startTime: slot.startTime,
-    endTime: slot.endTime,
-  }));
   const availableTimes = getBookingStartTimes(dateStr).filter(
     (time) => availabilityCoversBooking(time, openIntervals) && !takenTimes.has(time),
   );
