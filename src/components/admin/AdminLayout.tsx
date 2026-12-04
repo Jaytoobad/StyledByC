@@ -9,8 +9,8 @@ const NAV = [
   { id: 'customers', label: 'Customers', icon: '👥' },
   { id: 'images', label: 'Website Images', icon: '🖼️' },
   { id: 'payments', label: 'Payments', icon: '💳' },
-  { id: 'settings', label: 'Settings', icon: '⚙️' },
   { id: 'availability', label: 'Availability', icon: '🕒' },
+  { id: 'settings', label: 'Settings', icon: '⚙️' },
 ];
 
 export function AdminLayout({
