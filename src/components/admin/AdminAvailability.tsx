@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus, Trash2, Calendar, Clock } from 'lucide-react';
+import { Calendar, Clock } from 'lucide-react';
 import {
   adminDeleteAvailability,
   adminListAvailability,
@@ -25,9 +25,6 @@ export function AdminAvailability() {
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [newDate, setNewDate] = useState('');
-  const [newStart, setNewStart] = useState('');
-  const [newEnd, setNewEnd] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -57,19 +54,20 @@ export function AdminAvailability() {
     [rows],
   );
 
-  const toggleSlot = async (time: string, currentlyOpen: boolean) => {
+  const toggleSlot = async (time: string) => {
     const existing = rowByTime(time);
     setSaving(time);
     try {
       if (existing) {
-        const res = await adminToggleAvailability(existing.id, !currentlyOpen);
+        const res = await adminToggleAvailability(existing.id, !existing.isOpen);
         if (!res.ok) throw new Error(res.error || 'Toggle failed.');
       } else {
+        const endTime = `${String((Number(time.slice(0, 2)) + 1) % 24).padStart(2, '0')}:${time.slice(3)}`;
         const res = await adminUpsertAvailability({
           date: selectedDate,
           startTime: time,
-          endTime: `${String((Number(time.slice(0, 2)) + 1) % 24).padStart(2, '0')}:${time.slice(3)}`,
-          isOpen: !currentlyOpen,
+          endTime,
+          isOpen: true,
         });
         if (!res.ok) throw new Error(res.error || 'Create failed.');
       }
@@ -77,32 +75,6 @@ export function AdminAvailability() {
       await load();
     } catch {
       setError(`Failed to update slot ${time}.`);
-    } finally {
-      setSaving(null);
-    }
-  };
-
-  const addSlot = async () => {
-    if (!newDate || !newStart || !newEnd) {
-      setError('Date, start time, and end time are required.');
-      return;
-    }
-    setSaving('new');
-    try {
-      const res = await adminUpsertAvailability({
-        date: newDate,
-        startTime: newStart,
-        endTime: newEnd,
-        isOpen: true,
-      });
-      if (!res.ok) throw new Error(res.error || 'Failed to add slot.');
-      setNewDate('');
-      setNewStart('');
-      setNewEnd('');
-      setSuccess(`Added slot ${newStart}–${newEnd} on ${newDate}.`);
-      if (newDate === selectedDate) await load();
-    } catch {
-      setError('Failed to add slot.');
     } finally {
       setSaving(null);
     }
@@ -132,8 +104,8 @@ export function AdminAvailability() {
         </h2>
       </div>
       <p style={{ margin: 0, fontSize: 13, color: 'var(--sb-grey)', marginBottom: 16 }}>
-        Toggle booking slots open or closed for the selected date. Closed slots will not appear for
-        customers to book.
+        Mark booking slots as Available or Unavailable for the selected date. Unavailable slots will
+        not appear for customers to book.
       </p>
 
       {error && (
@@ -198,7 +170,7 @@ export function AdminAvailability() {
                   display: 'flex',
                   alignItems: 'center',
                   gap: 10,
-                  padding: '8px 12px',
+                  padding: '10px 14px',
                   border: '1px solid var(--sb-border)',
                   borderRadius: 6,
                   background: isOpen ? 'var(--sb-white)' : '#f5f5f5',
@@ -206,14 +178,28 @@ export function AdminAvailability() {
               >
                 <Clock size={14} />
                 <span style={{ fontSize: 13, minWidth: 50, color: 'var(--sb-black)' }}>{time}</span>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 600,
+                    padding: '2px 8px',
+                    borderRadius: 4,
+                    background: isOpen ? '#e7f4e7' : '#fdecea',
+                    color: isOpen ? '#1a7a1a' : '#b3261e',
+                    border: isOpen ? '1px solid #b7e4b7' : '1px solid #f4c2c2',
+                    marginRight: 'auto',
+                  }}
+                >
+                  {isOpen ? 'Available' : 'Unavailable'}
+                </span>
                 <button
                   type="button"
-                  onClick={() => toggleSlot(time, isOpen)}
+                  onClick={() => toggleSlot(time)}
                   disabled={saving === time}
                   className={`btn ${isOpen ? 'btn-secondary' : 'btn-primary'}`}
                   style={{ padding: '4px 10', fontSize: 12 }}
                 >
-                  {saving === time ? '…' : isOpen ? 'Close' : 'Open'}
+                  {saving === time ? '…' : isOpen ? 'Block' : 'Unblock'}
                 </button>
                 {row && (
                   <button
@@ -222,9 +208,9 @@ export function AdminAvailability() {
                     disabled={saving === row.id}
                     className="btn btn-secondary"
                     style={{ padding: '4px 8', fontSize: 11 }}
-                    title="Delete slot"
+                    title="Remove slot"
                   >
-                    <Trash2 size={12} />
+                    Remove
                   </button>
                 )}
               </div>
@@ -232,65 +218,6 @@ export function AdminAvailability() {
           })}
         </div>
       )}
-
-      <div
-        style={{
-          marginTop: 24,
-          paddingTop: 16,
-          borderTop: '1px solid var(--sb-border)',
-        }}
-      >
-        <h3 style={{ margin: 0, fontSize: 15, fontFamily: 'var(--sb-serif)', marginBottom: 10 }}>
-          Add custom slot
-        </h3>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr 1fr auto',
-            gap: 8,
-            alignItems: 'end',
-          }}
-        >
-          <input
-            type="date"
-            value={newDate}
-            onChange={(e) => setNewDate(e.target.value)}
-            placeholder="Date"
-            className="admin-input"
-          />
-          <input
-            type="time"
-            value={newStart}
-            onChange={(e) => setNewStart(e.target.value)}
-            placeholder="Start"
-            className="admin-input"
-          />
-          <input
-            type="time"
-            value={newEnd}
-            onChange={(e) => setNewEnd(e.target.value)}
-            placeholder="End"
-            className="admin-input"
-          />
-          <button
-            type="button"
-            onClick={addSlot}
-            disabled={saving === 'new'}
-            className="btn btn-primary"
-          >
-            {saving === 'new' ? (
-              'Adding…'
-            ) : (
-              <>
-                <Plus size={14} /> Add
-              </>
-            )}
-          </button>
-        </div>
-        <p style={{ margin: 6, fontSize: 12, color: 'var(--sb-grey)' }}>
-          Times use 24-hour format. End time must be after start time.
-        </p>
-      </div>
     </div>
   );
 }
