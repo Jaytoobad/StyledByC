@@ -38,21 +38,6 @@ html[data-season] .sbc-logo-hat {
   z-index: 10;
   animation: sbcTwinkle 3s ease-in-out infinite;
 }
-/* Logo hat overlay (Christmas only) */
-html[data-season] .header-brand {
-  position: relative;
-}
-
-html[data-season] .sbc-logo-hat {
-  position: absolute;
-  top: -6px;
-  left: -6px;
-  font-size: 1.6rem;
-  line-height: 1;
-  z-index: 10;
-  animation: sbcTwinkle 3s ease-in-out infinite;
-}
-
 /* Navbar Seasonal Accents (Applied when html[data-season] is active) */
 html[data-season] .sbc-logo-sparkle {
   color: var(--sbc-gold);

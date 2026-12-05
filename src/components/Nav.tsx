@@ -67,11 +67,6 @@ export function Nav() {
           >
             <img src="/styledbyC.png" alt="StyledByC" fetchPriority="high" />
             {isSeasonal && (
-              <span className="sbc-logo-hat" aria-label="Santa hat" aria-hidden="true">
-                🎅
-              </span>
-            )}
-            {isSeasonal && (
               <span className="sbc-logo-sparkle" aria-hidden="true">
                 {season === 'christmas' ? '✦' : '✦✧'}
               </span>
