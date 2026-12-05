@@ -9,7 +9,7 @@ import { SectionHeading } from '../components/SectionHeading';
 import { useSiteImages } from '../lib/site-images';
 import { PreviousWorkGallery } from '../components/PreviousWorkGallery';
 import { LocalBusinessSchema } from '../components/LocalBusinessSchema';
-import { SeasonalHeroSparkles } from '../components/SeasonalHeroSparkles';
+import { SeasonalHeroDecor } from '../components/SeasonalHeroDecor';
 import { useSeasonalTheme } from '../hooks/useSeasonalTheme';
 
 export function Home() {
@@ -82,7 +82,7 @@ export function Home() {
       <LocalBusinessSchema />
       <div className="glow" />
       <section className="hero sr sr-delay-1">
-        {isSeasonal && <SeasonalHeroSparkles />}
+        {isSeasonal && <SeasonalHeroDecor />}
         <div className="hero-inner">
           <div className="hero-content reveal reveal-delay-1">
             <div className="hero-eyebrow">StyledByC</div>

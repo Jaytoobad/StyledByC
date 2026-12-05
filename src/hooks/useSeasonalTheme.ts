@@ -1,48 +1,35 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext } from 'react';
+import { getActiveSeason, type SeasonMode, type SeasonPhase } from '../lib/season';
 
-export type SeasonMode = 'christmas' | 'newyear' | 'none';
+export type { SeasonMode, SeasonPhase };
+export { getActiveSeason };
 
-export function getActiveSeason(date = new Date()): SeasonMode {
-  if (typeof window !== 'undefined') {
-    const params = new URLSearchParams(window.location.search);
-    const preview = params.get('previewSeason');
-    if (preview === 'christmas' || preview === 'newyear') {
-      return preview;
-    }
-  }
-
-  const month = date.getMonth(); // 0 = Jan, 11 = Dec
-  const day = date.getDate();
-
-  if (month === 11) {
-    return 'christmas';
-  }
-  if (month === 0 && day >= 1 && day <= 7) {
-    return 'newyear';
-  }
-  return 'none';
+export interface SeasonalThemeValue {
+  /** The theme currently applied to the page ('none' on admin and payment routes). */
+  season: SeasonMode;
+  phase: SeasonPhase;
+  isSeasonal: boolean;
+  /** True when the theme was forced with ?previewSeason=… (used for testing). */
+  isPreview: boolean;
+  daysUntilChristmas: number;
+  /** The year being welcomed in during the New Year theme. */
+  newYear: number;
+  /** The moment the theme was last evaluated. */
+  now: Date;
 }
 
-export function useSeasonalTheme() {
-  const [season, setSeason] = useState<SeasonMode>('none');
+const DEFAULT_VALUE: SeasonalThemeValue = {
+  season: 'none',
+  phase: 'none',
+  isSeasonal: false,
+  isPreview: false,
+  daysUntilChristmas: 0,
+  newYear: new Date().getUTCFullYear(),
+  now: new Date(),
+};
 
-  useEffect(() => {
-    const current = getActiveSeason();
-    setSeason(current);
+export const SeasonalThemeContext = createContext<SeasonalThemeValue>(DEFAULT_VALUE);
 
-    if (current !== 'none') {
-      document.documentElement.dataset.season = current;
-    } else {
-      delete document.documentElement.dataset.season;
-    }
-
-    return () => {
-      delete document.documentElement.dataset.season;
-    };
-  }, []);
-
-  return {
-    season,
-    isSeasonal: season !== 'none',
-  };
+export function useSeasonalTheme(): SeasonalThemeValue {
+  return useContext(SeasonalThemeContext);
 }

@@ -1,9 +1,11 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, useLocation, useNavigate, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { Nav } from './components/Nav';
 import { Footer } from './components/Footer';
 import { SeasonalBanner } from './components/SeasonalBanner';
 import { SeasonalGreetingModal } from './components/SeasonalGreetingModal';
+import { SeasonalSnow } from './components/SeasonalSnow';
+import { SeasonalThemeProvider } from './components/SeasonalThemeProvider';
 
 const Home = lazy(() => import('./pages/Home').then((module) => ({ default: module.Home })));
 const Services = lazy(() =>
@@ -80,7 +82,6 @@ function ScrollToTop() {
 
 function AppShell() {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const hideFooter =
     pathname === '/admin' ||
     pathname.startsWith('/admin') ||
@@ -90,6 +91,7 @@ function AppShell() {
   return (
     <>
       <ScrollToTop />
+      <SeasonalSnow />
       <SeasonalBanner />
       <Nav />
       <Suspense
@@ -118,7 +120,7 @@ function AppShell() {
         </Routes>
       </Suspense>
       {!hideFooter && <Footer />}
-      <SeasonalGreetingModal onBookNow={() => navigate('/book')} />
+      <SeasonalGreetingModal />
     </>
   );
 }
@@ -126,7 +128,9 @@ function AppShell() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AppShell />
+      <SeasonalThemeProvider>
+        <AppShell />
+      </SeasonalThemeProvider>
     </BrowserRouter>
   );
 }

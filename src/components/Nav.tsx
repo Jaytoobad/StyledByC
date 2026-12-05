@@ -3,6 +3,8 @@ import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Menu, X, ArrowRight, Mail, Phone, Instagram } from 'lucide-react';
 import { business } from '../config';
 import { useSeasonalTheme } from '../hooks/useSeasonalTheme';
+import { SantaHat } from './SeasonalArt';
+import { SeasonalLights } from './SeasonalLights';
 const LINKS = [
   { to: '/', label: 'Home' },
 
@@ -66,11 +68,7 @@ export function Nav() {
             aria-label="StyledByC home"
           >
             <img src="/styledbyC.png" alt="StyledByC" fetchPriority="high" />
-            {isSeasonal && (
-              <span className="sbc-logo-sparkle" aria-hidden="true">
-                {season === 'christmas' ? '✦' : '✦✧'}
-              </span>
-            )}
+            {season === 'christmas' && <SantaHat className="sbc-santa-hat" />}
           </Link>
 
           <nav className="header-nav" aria-label="Main navigation">
@@ -101,6 +99,7 @@ export function Nav() {
             {open ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
+        <SeasonalLights />
       </header>
 
       <nav className={`mobile-nav ${open ? 'open' : ''}`} id="mobile-nav">

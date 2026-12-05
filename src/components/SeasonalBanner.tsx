@@ -1,19 +1,25 @@
-import React from 'react';
+import { Link } from 'react-router-dom';
 import { useSeasonalTheme } from '../hooks/useSeasonalTheme';
+import { getSeasonCopy } from '../lib/season-copy';
 
-export const SeasonalBanner: React.FC = () => {
-  const { season } = useSeasonalTheme();
-
+export function SeasonalBanner() {
+  const { season, phase, daysUntilChristmas, newYear } = useSeasonalTheme();
   if (season === 'none') return null;
 
-  const text =
-    season === 'christmas'
-      ? '✦ Merry Christmas from StyledByC — Book your December brow appointment early while slots last ✦'
-      : '✦ Happy New Year from StyledByC — Start the year fresh with your January brow session ✦';
+  const copy = getSeasonCopy({ season, phase, daysUntilChristmas, newYear });
 
   return (
     <div className="sbc-top-banner" role="region" aria-label="Seasonal announcement">
-      <span>{text}</span>
+      <span className="sbc-top-banner__star" aria-hidden="true">
+        ✦
+      </span>
+      <span className="sbc-top-banner__text">{copy.bannerText}</span>
+      <Link to="/book" className="sbc-top-banner__link">
+        {copy.bannerCta} <span aria-hidden="true">→</span>
+      </Link>
+      <span className="sbc-top-banner__star" aria-hidden="true">
+        ✦
+      </span>
     </div>
   );
-};
+}
