@@ -1,0 +1,279 @@
+/* =========================================
+   STYLED BY C — SEASONAL THEME
+   Active only while html[data-season] is set.
+   Palette: champagne gold, warm cream, charcoal.
+   ========================================= */
+
+:root {
+  --sbc-gold: #c6a46c;
+  --sbc-gold-light: #e6d3b1;
+  --sbc-gold-dark: #9e7e47;
+  --sbc-cream: #fcfaf7;
+  --sbc-charcoal: #1c1a17;
+  --sbc-muted: #5c564e;
+}
+
+/* Top Slim Announcement Strip */
+.sbc-top-banner {
+  background-color: var(--sbc-charcoal);
+  color: var(--sbc-gold-light);
+  text-align: center;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid rgba(198, 164, 108, 0.35);
+}
+
+/* Logo hat overlay (Christmas only) */
+html[data-season] .header-brand {
+  position: relative;
+}
+
+html[data-season] .sbc-logo-hat {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  font-size: 1.6rem;
+  line-height: 1;
+  z-index: 10;
+  animation: sbcTwinkle 3s ease-in-out infinite;
+}
+/* Logo hat overlay (Christmas only) */
+html[data-season] .header-brand {
+  position: relative;
+}
+
+html[data-season] .sbc-logo-hat {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  font-size: 1.6rem;
+  line-height: 1;
+  z-index: 10;
+  animation: sbcTwinkle 3s ease-in-out infinite;
+}
+
+/* Navbar Seasonal Accents (Applied when html[data-season] is active) */
+html[data-season] .sbc-logo-sparkle {
+  color: var(--sbc-gold);
+  margin-left: 0.35rem;
+  font-size: 0.85em;
+  display: inline-block;
+  animation: sbcTwinkle 3.5s ease-in-out infinite;
+}
+
+html[data-season] .sbc-nav-link {
+  position: relative;
+  transition: color 0.25s ease;
+}
+
+html[data-season] .sbc-nav-link:hover,
+html[data-season] .sbc-nav-link[aria-current='page'] {
+  color: var(--sbc-gold-dark);
+}
+
+html[data-season] .sbc-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, var(--sbc-gold), transparent);
+  transform: scaleX(0);
+  transition: transform 0.3s ease;
+}
+
+html[data-season] .sbc-nav-link:hover::after,
+html[data-season] .sbc-nav-link[aria-current='page']::after {
+  transform: scaleX(1);
+}
+
+html[data-season] .sbc-nav-cta {
+  border: 1px solid var(--sbc-gold) !important;
+  box-shadow: 0 0 14px rgba(198, 164, 108, 0.22);
+}
+
+/* Hero Sparkle Field */
+.sbc-sparkle-field {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sbc-sparkle {
+  position: absolute;
+  background: var(--sbc-gold);
+  opacity: 0.4;
+  border-radius: 50%;
+  filter: blur(1px);
+  animation: sbcFloat ease-in-out infinite;
+}
+
+@keyframes sbcFloat {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 0.4;
+  }
+  50% {
+    transform: translateY(-14px) scale(1.2);
+    opacity: 0.7;
+  }
+}
+
+/* Welcome Modal */
+.sbc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(20, 18, 15, 0.55);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  animation: sbcFadeIn 0.3s ease-out;
+}
+
+.sbc-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  background: var(--sbc-cream);
+  color: var(--sbc-charcoal);
+  border: 1px solid var(--sbc-gold);
+  outline: 1px solid rgba(198, 164, 108, 0.3);
+  outline-offset: -6px;
+  border-radius: 12px;
+  padding: 2.25rem 1.75rem 1.85rem;
+  text-align: center;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.18);
+  animation: sbcSlideUp 0.35s ease-out;
+}
+
+.sbc-modal-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.9rem;
+  background: transparent;
+  border: none;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--sbc-muted);
+  cursor: pointer;
+  padding: 0.25rem 0.45rem;
+}
+
+.sbc-modal-close:hover {
+  color: var(--sbc-charcoal);
+}
+
+.sbc-modal-eyebrow {
+  display: block;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  color: var(--sbc-gold-dark);
+  margin-bottom: 0.65rem;
+  font-weight: 600;
+}
+
+.sbc-modal-title {
+  font-size: 1.45rem;
+  font-weight: 600;
+  margin: 0 0 0.75rem;
+  line-height: 1.25;
+}
+
+.sbc-modal-body {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--sbc-muted);
+  margin: 0 0 1.5rem;
+}
+
+.sbc-modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.sbc-btn-primary {
+  background: var(--sbc-charcoal);
+  color: #ffffff;
+  border: 1px solid var(--sbc-gold);
+  border-radius: 999px;
+  padding: 0.8rem 1.4rem;
+  font-size: 0.92rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    transform 0.15s ease;
+}
+
+.sbc-btn-primary:hover {
+  background: #2e2a25;
+}
+
+.sbc-btn-secondary {
+  background: transparent;
+  color: var(--sbc-muted);
+  border: none;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  padding: 0.35rem;
+}
+
+.sbc-btn-secondary:hover {
+  color: var(--sbc-charcoal);
+}
+
+@keyframes sbcTwinkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes sbcFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sbcSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-season] .sbc-logo-sparkle,
+  .sbc-sparkle,
+  .sbc-modal-backdrop,
+  .sbc-modal-card {
+    animation: none;
+  }
+
+  .sbc-sparkle {
+    opacity: 0.3;
+  }
+}

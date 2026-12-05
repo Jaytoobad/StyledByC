@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Menu, X, ArrowRight, Mail, Phone, Instagram } from 'lucide-react';
 import { business } from '../config';
+import { useSeasonalTheme } from '../hooks/useSeasonalTheme';
 const LINKS = [
   { to: '/', label: 'Home' },
 
@@ -14,6 +15,8 @@ export function Nav() {
   const location = useLocation();
 
   const navigate = useNavigate();
+
+  const { season, isSeasonal } = useSeasonalTheme();
 
   const [open, setOpen] = useState(false);
 
@@ -63,6 +66,16 @@ export function Nav() {
             aria-label="StyledByC home"
           >
             <img src="/styledbyC.png" alt="StyledByC" fetchPriority="high" />
+            {isSeasonal && (
+              <span className="sbc-logo-hat" aria-label="Santa hat" aria-hidden="true">
+                🎅
+              </span>
+            )}
+            {isSeasonal && (
+              <span className="sbc-logo-sparkle" aria-hidden="true">
+                {season === 'christmas' ? '✦' : '✦✧'}
+              </span>
+            )}
           </Link>
 
           <nav className="header-nav" aria-label="Main navigation">
@@ -71,6 +84,8 @@ export function Nav() {
                 key={link.to}
 
                 to={link.to}
+
+                className={isSeasonal ? 'sbc-nav-link' : undefined}
 
                 aria-current={location.pathname === link.to ? 'page' : undefined}
 
@@ -111,6 +126,8 @@ export function Nav() {
 
               to={link.to}
 
+              className={isSeasonal ? 'sbc-nav-link' : undefined}
+
               aria-current={location.pathname === link.to ? 'page' : undefined}
 
               onClick={close}
@@ -125,7 +142,11 @@ export function Nav() {
             <Mail size={14} /> Contact us
           </a>
 
-          <Link to="/book" className="btn btn-primary" onClick={close}>
+          <Link
+            to="/book"
+            className={`btn btn-primary ${isSeasonal ? 'sbc-nav-cta' : ''}`}
+            onClick={close}
+          >
             Book an appointment <ArrowRight size={15} />
           </Link>
 

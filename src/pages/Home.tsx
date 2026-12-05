@@ -9,12 +9,15 @@ import { SectionHeading } from '../components/SectionHeading';
 import { useSiteImages } from '../lib/site-images';
 import { PreviousWorkGallery } from '../components/PreviousWorkGallery';
 import { LocalBusinessSchema } from '../components/LocalBusinessSchema';
+import { SeasonalHeroSparkles } from '../components/SeasonalHeroSparkles';
+import { useSeasonalTheme } from '../hooks/useSeasonalTheme';
 
 export function Home() {
   useEffect(() => {
     document.title = 'StyledByC \u2014 Brow Appointments, Accra';
   }, []);
   const navigate = useNavigate();
+  const { isSeasonal } = useSeasonalTheme();
   const [list, setList] = useState<Service[]>(services);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -79,6 +82,7 @@ export function Home() {
       <LocalBusinessSchema />
       <div className="glow" />
       <section className="hero sr sr-delay-1">
+        {isSeasonal && <SeasonalHeroSparkles />}
         <div className="hero-inner">
           <div className="hero-content reveal reveal-delay-1">
             <div className="hero-eyebrow">StyledByC</div>
