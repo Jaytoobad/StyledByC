@@ -135,7 +135,8 @@ export function AdminBookings(props: AdminBookingsProps) {
             className="admin-select"
           >
             <option value="all">All statuses</option>
-            <option value="pending_approval">Pending</option>
+            <option value="pending_approval">Pending Approval</option>
+            <option value="temporarily_reserved">Temporarily Reserved</option>
             <option value="needs_info">Needs information</option>
             <option value="approved_awaiting_payment">Awaiting payment</option>
             <option value="confirmed">Confirmed</option>

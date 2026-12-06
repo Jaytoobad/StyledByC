@@ -9,6 +9,7 @@
 export const BOOKING_STATUS = {
   pending_approval: 'pending_approval',
   needs_info: 'needs_info',
+  temporarily_reserved: 'temporarily_reserved',
   approved_awaiting_payment: 'approved_awaiting_payment',
   confirmed: 'confirmed',
   rejected: 'rejected',
@@ -49,4 +50,5 @@ export const TAKEN_STATUSES = [
   BOOKING_STATUS.confirmed,
   BOOKING_STATUS.approved_awaiting_payment,
   BOOKING_STATUS.paid_needs_attention,
+  BOOKING_STATUS.temporarily_reserved,
 ] as const;

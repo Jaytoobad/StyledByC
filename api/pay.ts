@@ -14,6 +14,7 @@ import { db } from '../src/db/index.js';
 import { bookings } from '../src/db/schema.js';
 import { verifyPaystack } from '../src/lib/paystack-verify.js';
 import { confirmPayment } from '../src/lib/confirm-payment.js';
+import { BOOKING_STATUS } from '../src/lib/status.js';
 import { sendSms } from './_lib/sms.js';
 import { checkRateLimit } from './_lib/rate-limit.js';
 import { env } from './_lib/env.js';
@@ -74,7 +75,7 @@ async function handlePayPage(res: ServerResponse, ref: string, token: string): P
       return sendJson(res, 403, { ok: false, valid: false, error: 'Link not valid.' });
     }
     const { expireIfNeeded } = await import('../src/lib/expire.js');
-    if (row.status !== 'approved_awaiting_payment') {
+    if (row.status !== BOOKING_STATUS.approved_awaiting_payment) {
       return sendJson(res, 403, { ok: false, valid: false, error: 'Link not valid.' });
     }
     if (row.paymentDeadline) {
@@ -98,7 +99,7 @@ async function handlePayPage(res: ServerResponse, ref: string, token: string): P
           and(
             eq(bookings.id, row.id),
             eq(bookings.payToken, token),
-            eq(bookings.status, 'approved_awaiting_payment'),
+            eq(bookings.status, BOOKING_STATUS.approved_awaiting_payment),
             isNull(bookings.paymentReference),
           ),
         );

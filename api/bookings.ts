@@ -32,6 +32,7 @@ import {
 import { validateBrowQuestionnaire } from './_lib/questionnaire-validation.js';
 import { bookings, bookingPhotos, availability } from '../src/db/schema.js';
 import { availabilityCoversBooking } from '../src/lib/booking-slots.js';
+import { BOOKING_STATUS } from '../src/lib/status.js';
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 const MAX_PHOTO_BYTES = 1.5 * 1024 * 1024;
@@ -39,6 +40,7 @@ const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png'];
 const REF_PREFIX = 'STC-';
 const REF_RETRIES = 3;
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const RESERVATION_WINDOW_MINUTES = 15;
 
 // --- Basic rate limiting per IP (fixed window, Postgres-backed) ----------
 export function clientIp(req: IncomingMessage): string {
@@ -205,6 +207,13 @@ function isSlotConflict(err: unknown): boolean {
   return e.code === '23505' && /requested_slot/i.test(String(e.message ?? ''));
 }
 
+class SlotTakenError extends Error {
+  constructor() {
+    super('Slot is taken');
+    this.name = 'SlotTakenError';
+  }
+}
+
 // --- Handler --------------------------------------------------------------
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const method = (req.method || 'GET').toUpperCase();
@@ -315,11 +324,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     });
   }
 
-  // --- Re-check slot availability server-side -----------------------------
+  // --- Atomic slot reservation + booking creation --------------------------
   const startOfDay = new Date(`${date}T00:00:00Z`);
   const endOfDay = new Date(startOfDay);
   endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
 
+  // Verify the slot is open in the availability table
   const openSlots = await db
     .select()
     .from(availability)
@@ -334,80 +344,104 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return sendJson(res, 409, { ok: false, error: 'That slot is not available.' });
   }
 
-  const { expireIfNeeded } = await import('../src/lib/expire.js');
-  const holdCandidates = await db
-    .select({ id: bookings.id })
-    .from(bookings)
-    .where(
-      and(
-        gte(bookings.approvedSlotDate, startOfDay),
-        lt(bookings.approvedSlotDate, endOfDay),
-        eq(bookings.approvedSlotTime, time),
-        eq(bookings.status, 'approved_awaiting_payment'),
-      ),
-    );
-  for (const candidate of holdCandidates) {
-    await expireIfNeeded(candidate.id);
-  }
-
-  const taken = await db
-    .select()
-    .from(bookings)
-    .where(
-      and(
-        gte(bookings.requestedDate, startOfDay),
-        lt(bookings.requestedDate, endOfDay),
-        eq(bookings.requestedTime, time),
-        or(
-          eq(bookings.status, 'confirmed'),
-          eq(bookings.status, 'approved_awaiting_payment'),
-          eq(bookings.status, 'paid_needs_attention'),
-          eq(bookings.status, 'pending_approval'),
-        ),
-      ),
-    )
-    .limit(1);
-  if (taken.length) {
-    return sendJson(res, 409, {
-      ok: false,
-      error: 'That slot has just been booked. Please choose another time.',
-    });
-  }
-
-  // --- Create the booking -------------------------------------------------
   let booking: { id: string; ref: string } | null = null;
   let payToken: string | null = null;
+  const reservationId = randomUUID();
+
   for (let attempt = 0; attempt < REF_RETRIES; attempt++) {
     const ref = randomRef();
     payToken = randomUUID();
     const now = new Date();
+    const reservedUntil = new Date(now.getTime() + RESERVATION_WINDOW_MINUTES * 60 * 1000);
     const paymentDeadline = new Date(now.getTime() + PAYMENT_WINDOW_MINUTES * 60 * 1000);
+
     try {
-      const rows = await db
-        .insert(bookings)
-        .values({
-          ref,
-          status: 'pending_approval',
-          name: String(name).trim(),
-          email: String(email).trim(),
-          phone: String(phone).trim(),
-          clientType: clientType || 'new',
-          serviceId: String(serviceId),
-          serviceName: service.name,
-          servicePriceGhs: service.price,
-          requestedDate: new Date(`${date}T${time}:00Z`),
-          requestedTime: time,
-          questionnaire,
-          policyAccepted: true,
-          policyVersion: POLICY_VERSION,
-          policyAcceptedAt: now,
-          paymentDeadline,
-          payToken,
-        })
-        .returning({ id: bookings.id, ref: bookings.ref });
-      booking = rows[0];
+      const result = await db.transaction(async (tx) => {
+        // Lock any existing booking for this slot to prevent TOCTOU races
+        const existing = await tx
+          .select({ id: bookings.id, status: bookings.status })
+          .from(bookings)
+          .where(
+            and(
+              gte(bookings.requestedDate, startOfDay),
+              lt(bookings.requestedDate, endOfDay),
+              eq(bookings.requestedTime, time),
+              or(
+                eq(bookings.status, BOOKING_STATUS.confirmed),
+                eq(bookings.status, BOOKING_STATUS.approved_awaiting_payment),
+                eq(bookings.status, BOOKING_STATUS.paid_needs_attention),
+                eq(bookings.status, BOOKING_STATUS.pending_approval),
+                eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
+              ),
+            ),
+          )
+          .for('update');
+
+        if (existing.length > 0) {
+          throw new SlotTakenError();
+        }
+
+        // Also check approved slot for same time
+        const existingApproved = await tx
+          .select({ id: bookings.id, status: bookings.status })
+          .from(bookings)
+          .where(
+            and(
+              gte(bookings.approvedSlotDate, startOfDay),
+              lt(bookings.approvedSlotDate, endOfDay),
+              eq(bookings.approvedSlotTime, time),
+              or(
+                eq(bookings.status, BOOKING_STATUS.confirmed),
+                eq(bookings.status, BOOKING_STATUS.approved_awaiting_payment),
+                eq(bookings.status, BOOKING_STATUS.paid_needs_attention),
+                eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
+              ),
+            ),
+          )
+          .for('update');
+
+        if (existingApproved.length > 0) {
+          throw new SlotTakenError();
+        }
+
+        // Insert the booking with temporary reservation status
+        const rows = await tx
+          .insert(bookings)
+          .values({
+            ref,
+            status: BOOKING_STATUS.temporarily_reserved,
+            name: String(name).trim(),
+            email: String(email).trim(),
+            phone: String(phone).trim(),
+            clientType: clientType || 'new',
+            serviceId: String(serviceId),
+            serviceName: service.name,
+            servicePriceGhs: service.price,
+            requestedDate: new Date(`${date}T${time}:00Z`),
+            requestedTime: time,
+            questionnaire,
+            policyAccepted: true,
+            policyVersion: POLICY_VERSION,
+            policyAcceptedAt: now,
+            paymentDeadline,
+            payToken,
+            reservedUntil,
+            reservationId,
+          })
+          .returning({ id: bookings.id, ref: bookings.ref });
+
+        return rows[0];
+      });
+
+      booking = result;
       break;
     } catch (err) {
+      if (err instanceof SlotTakenError) {
+        return sendJson(res, 409, {
+          ok: false,
+          error: 'That slot has just been booked. Please choose another time.',
+        });
+      }
       if (isSlotConflict(err)) {
         return sendJson(res, 409, {
           ok: false,
@@ -520,7 +554,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     ok: true,
     booking: {
       ref: booking.ref,
-      status: 'pending_approval',
+      status: BOOKING_STATUS.temporarily_reserved,
       price: service.price,
       service: service.name,
       payToken,

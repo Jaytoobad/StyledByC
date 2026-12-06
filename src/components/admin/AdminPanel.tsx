@@ -724,6 +724,7 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
   const statusColor = (s: string) => {
     const l = (s || '').toLowerCase();
     if (l.includes('paid_needs_attention')) return 'admin-badge-rejected';
+    if (l.includes('temporarily_reserved')) return 'admin-badge-pending';
     if (l.includes('pending')) return 'admin-badge-pending';
     if (l.includes('approved')) return 'admin-badge-approved';
     if (l.includes('rejected')) return 'admin-badge-rejected';

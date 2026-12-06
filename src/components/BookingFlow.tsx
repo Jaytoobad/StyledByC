@@ -455,6 +455,26 @@ export function BookingFlow() {
       setApiError('Please add details about the conditions you selected.');
       return;
     }
+
+    // --- Refresh availability right before submission -----------------------
+    if (date) {
+      try {
+        const fresh = await fetch(`/api/availability?date=${encodeURIComponent(date)}`);
+        if (fresh.ok) {
+          const data = await fresh.json();
+          if (data.isDayFullyBooked || !data.slots?.some((s: any) => s.startTime === time)) {
+            setApiError('That slot is no longer available. Please choose another time.');
+            availabilityCache.current.delete(date);
+            setAvailable([]);
+            setSubmitting(false);
+            return;
+          }
+        }
+      } catch {
+        // If refresh fails, proceed and let the server decide.
+      }
+    }
+
     setSubmitting(true);
     setApiError('');
     try {

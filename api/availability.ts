@@ -14,6 +14,7 @@ import { db } from '../src/db/index.js';
 import { availability, bookings } from '../src/db/schema.js';
 import { availabilityCoversBooking, bookingSlotEndTime } from '../src/lib/booking-slots.js';
 import { getBookingStartTimes } from '../src/config/booking.js';
+import { BOOKING_STATUS } from '../src/lib/status.js';
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
@@ -68,15 +69,19 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       and(
         eq(bookings.approvedSlotDate, startOfDay),
         or(
-          eq(bookings.status, 'confirmed'),
-          eq(bookings.status, 'approved_awaiting_payment'),
-          eq(bookings.status, 'paid_needs_attention'),
-          eq(bookings.status, 'pending_approval'),
+          eq(bookings.status, BOOKING_STATUS.confirmed),
+          eq(bookings.status, BOOKING_STATUS.approved_awaiting_payment),
+          eq(bookings.status, BOOKING_STATUS.paid_needs_attention),
+          eq(bookings.status, BOOKING_STATUS.pending_approval),
+          eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
         ),
       ),
     );
   for (const t of takenCandidates) {
-    if ((t as any).status === 'approved_awaiting_payment') {
+    if (
+      (t as any).status === BOOKING_STATUS.approved_awaiting_payment ||
+      (t as any).status === BOOKING_STATUS.temporarily_reserved
+    ) {
       try {
         await expireIfNeeded((t as any).id);
       } catch (e) {
@@ -85,37 +90,49 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
   }
   const taken = await db
-    .select({ approvedSlotTime: bookings.approvedSlotTime })
+    .select({ approvedSlotTime: bookings.approvedSlotTime, requestedTime: bookings.requestedTime })
     .from(bookings)
     .where(
       and(
-        eq(bookings.approvedSlotDate, startOfDay),
         or(
-          eq(bookings.status, 'confirmed'),
-          eq(bookings.status, 'approved_awaiting_payment'),
-          eq(bookings.status, 'paid_needs_attention'),
+          and(
+            eq(bookings.approvedSlotDate, startOfDay),
+            or(
+              eq(bookings.status, BOOKING_STATUS.confirmed),
+              eq(bookings.status, BOOKING_STATUS.approved_awaiting_payment),
+              eq(bookings.status, BOOKING_STATUS.paid_needs_attention),
+              eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
+            ),
+          ),
+          and(
+            eq(bookings.requestedDate, startOfDay),
+            or(
+              eq(bookings.status, BOOKING_STATUS.pending_approval),
+              eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
+            ),
+          ),
         ),
       ),
     );
-  const takenTimes = new Set(taken.map((r: any) => r.approvedSlotTime).filter(Boolean));
-
-  // --- Also block slots with pending approval requests ----------------------
-  const pendingTaken = await db
-    .select({ requestedTime: bookings.requestedTime })
-    .from(bookings)
-    .where(and(eq(bookings.requestedDate, startOfDay), eq(bookings.status, 'pending_approval')));
-  const pendingTimes = new Set(pendingTaken.map((r: any) => r.requestedTime).filter(Boolean));
-
-  const availableTimes = getBookingStartTimes(dateStr).filter(
-    (time) =>
-      availabilityCoversBooking(time, openIntervals) &&
-      !takenTimes.has(time) &&
-      !pendingTimes.has(time),
+  const takenTimes = new Set(
+    taken
+      .map((r: any) => r.approvedSlotTime ?? r.requestedTime)
+      .filter(Boolean),
   );
+
+  const allTimes = getBookingStartTimes(dateStr);
+  const availableTimes = allTimes.filter(
+    (time) =>
+      availabilityCoversBooking(time, openIntervals) && !takenTimes.has(time),
+  );
+  const isDayFullyBooked = availableTimes.length === 0 && allTimes.length > 0;
 
   return sendJson(res, 200, {
     ok: true,
     date: dateStr,
+    isDayFullyBooked,
+    totalSlots: allTimes.length,
+    availableSlots: availableTimes.length,
     slots: availableTimes.map((startTime) => ({
       startTime,
       endTime: bookingSlotEndTime(startTime),

@@ -107,6 +107,8 @@ export async function confirmPayment(input: ConfirmPaymentInput): Promise<Confir
           balanceDue: sql`GREATEST(0, ${bookings.servicePriceGhs} - ${amountPaidInt})`,
           paidAt: now,
           updatedAt: now,
+          approvedSlotDate: sql`COALESCE(${bookings.approvedSlotDate}, ${bookings.requestedDate})`,
+          approvedSlotTime: sql`COALESCE(${bookings.approvedSlotTime}, ${bookings.requestedTime})`,
         })
         .where(
           and(
@@ -123,6 +125,11 @@ export async function confirmPayment(input: ConfirmPaymentInput): Promise<Confir
                 eq(bookings.status, BOOKING_STATUS.expired),
                 sql`${bookings.paymentDeadline} IS NOT NULL`,
                 gt(bookings.paymentDeadline, graceCutoff),
+              ),
+              and(
+                eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
+                sql`${bookings.reservedUntil} IS NOT NULL`,
+                gt(bookings.reservedUntil, graceCutoff),
               ),
             ),
           ),
@@ -204,11 +211,12 @@ export async function confirmPayment(input: ConfirmPaymentInput): Promise<Confir
       reason = 'Payment received for a rejected or cancelled booking.';
     } else if (
       status === BOOKING_STATUS.approved_awaiting_payment ||
-      status === BOOKING_STATUS.expired
+      status === BOOKING_STATUS.expired ||
+      status === BOOKING_STATUS.temporarily_reserved
     ) {
-      const dl = r.paymentDeadline ? new Date(r.paymentDeadline) : null;
+      const dl = r.paymentDeadline ?? r.reservedUntil ? new Date(r.paymentDeadline ?? r.reservedUntil) : null;
       if (dl && now.getTime() > dl.getTime() + PAYMENT_GRACE_MS) {
-        reason = 'Money received after the payment deadline.';
+        reason = 'Money received after the reservation deadline.';
       } else {
         reason = 'Money received but the slot was taken or unavailable.';
       }

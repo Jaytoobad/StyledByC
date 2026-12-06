@@ -15,6 +15,7 @@ import { sql } from 'drizzle-orm';
 export const bookingStatusEnum = pgEnum('booking_status', [
   'pending_approval',
   'needs_info',
+  'temporarily_reserved',
   'approved_awaiting_payment',
   'confirmed',
   'rejected',
@@ -54,6 +55,8 @@ export const bookings = pgTable(
     balanceDue: integer('balance_due').default(0).notNull(),
     paymentReference: text('payment_reference').unique(),
     paidAt: timestamp('paid_at', { withTimezone: true }),
+    reservedUntil: timestamp('reserved_until', { withTimezone: true }),
+    reservationId: text('reservation_id'),
     ownerNote: text('owner_note'),
     internalNotes: text('internal_notes'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -61,11 +64,11 @@ export const bookings = pgTable(
   (t) => ({
     heldSlot: uniqueIndex('held_slot')
       .on(t.approvedSlotDate, t.approvedSlotTime)
-      .where(sql`status IN ('approved_awaiting_payment','confirmed','paid_needs_attention')`),
+      .where(sql`status IN ('approved_awaiting_payment','confirmed','paid_needs_attention','temporarily_reserved')`),
     requestedSlot: uniqueIndex('requested_slot')
       .on(t.requestedDate, t.requestedTime)
       .where(
-        sql`status IN ('pending_approval','approved_awaiting_payment','confirmed','paid_needs_attention')`,
+        sql`status IN ('pending_approval','approved_awaiting_payment','confirmed','paid_needs_attention','temporarily_reserved')`,
       ),
   }),
 );
