@@ -153,9 +153,9 @@ export function BookingFlow() {
     bookedAt: string;
   } | null>(null);
 
-  const needsQuestionnaire = isNewClient && !isWhatsAppOnlyService(service.id);
-  const showPhotos = isNewClient && needsQuestionnaire;
   const isGuest = clientType === 'guest';
+  const needsQuestionnaire = (isNewClient || isGuest) && !isWhatsAppOnlyService(service.id);
+  const showPhotos = isNewClient && needsQuestionnaire;
 
   const stepOrder = useMemo<number[]>(() => {
     const order: number[] = [STEP_SERVICE];
@@ -164,6 +164,7 @@ export function BookingFlow() {
       if (showPhotos) order.push(STEP_PHOTOS);
       order.push(STEP_DATETIME, STEP_DETAILS, STEP_REVIEW);
     } else if (isGuest) {
+      if (needsQuestionnaire) order.push(STEP_QUESTIONNAIRE);
       order.push(STEP_DATETIME, STEP_DETAILS, STEP_PAYMENT_WAITING);
     } else {
       order.push(STEP_VERIFY_RETURNING, STEP_WELCOME_BACK, STEP_DATETIME, STEP_PAYMENT_WAITING);
@@ -434,6 +435,24 @@ export function BookingFlow() {
     if (submitting) return;
     if (!policyAccepted) {
       setApiError('Please accept the policies to continue.');
+      return;
+    }
+    if (
+      needsQuestionnaire &&
+      !questionnaireNoneApply &&
+      questionnaireConditions.length === 0 &&
+      !questionnaireExtra.trim()
+    ) {
+      setApiError('Please complete the brow health questionnaire before submitting.');
+      return;
+    }
+    if (
+      needsQuestionnaire &&
+      !questionnaireNoneApply &&
+      questionnaireConditions.length > 0 &&
+      !questionnaireExtra.trim()
+    ) {
+      setApiError('Please add details about the conditions you selected.');
       return;
     }
     setSubmitting(true);

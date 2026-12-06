@@ -99,8 +99,18 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     );
   const takenTimes = new Set(taken.map((r: any) => r.approvedSlotTime).filter(Boolean));
 
+  // --- Also block slots with pending approval requests ----------------------
+  const pendingTaken = await db
+    .select({ requestedTime: bookings.requestedTime })
+    .from(bookings)
+    .where(and(eq(bookings.requestedDate, startOfDay), eq(bookings.status, 'pending_approval')));
+  const pendingTimes = new Set(pendingTaken.map((r: any) => r.requestedTime).filter(Boolean));
+
   const availableTimes = getBookingStartTimes(dateStr).filter(
-    (time) => availabilityCoversBooking(time, openIntervals) && !takenTimes.has(time),
+    (time) =>
+      availabilityCoversBooking(time, openIntervals) &&
+      !takenTimes.has(time) &&
+      !pendingTimes.has(time),
   );
 
   return sendJson(res, 200, {
