@@ -62,6 +62,11 @@ export const bookings = pgTable(
     heldSlot: uniqueIndex('held_slot')
       .on(t.approvedSlotDate, t.approvedSlotTime)
       .where(sql`status IN ('approved_awaiting_payment','confirmed','paid_needs_attention')`),
+    requestedSlot: uniqueIndex('requested_slot')
+      .on(t.requestedDate, t.requestedTime)
+      .where(
+        sql`status IN ('pending_approval','approved_awaiting_payment','confirmed','paid_needs_attention')`,
+      ),
   }),
 );
 

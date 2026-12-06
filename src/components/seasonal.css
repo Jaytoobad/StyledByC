@@ -189,8 +189,8 @@ html[data-season='christmas'] .header-brand {
 
 .sbc-santa-hat {
   position: absolute;
-  top: -22px;
-  left: 60px;
+  top: -24px;
+  left: -5px;
   width: 38px;
   height: auto;
   transform: rotate(12deg);

@@ -199,6 +199,12 @@ function isUniqueViolation(err: unknown): boolean {
   return e.code === '23505' && /(ref|pay_token)/i.test(String(e.message ?? ''));
 }
 
+function isSlotConflict(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { code?: unknown; message?: unknown };
+  return e.code === '23505' && /requested_slot/i.test(String(e.message ?? ''));
+}
+
 // --- Handler --------------------------------------------------------------
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
   const method = (req.method || 'GET').toUpperCase();
@@ -402,6 +408,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       booking = rows[0];
       break;
     } catch (err) {
+      if (isSlotConflict(err)) {
+        return sendJson(res, 409, {
+          ok: false,
+          error: 'That slot has just been booked. Please choose another time.',
+        });
+      }
       if (!isUniqueViolation(err)) throw err;
     }
   }

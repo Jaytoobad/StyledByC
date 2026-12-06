@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX IF NOT EXISTS "bookings_requested_slot_idx" ON "bookings" ("requested_date", "requested_time") WHERE status IN ('pending_approval','approved_awaiting_payment','confirmed','paid_needs_attention');--> statement-breakpoint

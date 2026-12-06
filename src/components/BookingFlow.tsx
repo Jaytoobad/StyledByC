@@ -502,6 +502,9 @@ export function BookingFlow() {
 
       const result = await submitBooking(payload);
       if (!result.ok || !result.booking) {
+        if (result.error?.includes('just been booked')) {
+          availabilityCache.current.delete(date);
+        }
         setApiError(result.error || 'Your request could not be submitted. Please try again.');
         setSubmitting(false);
         return;
