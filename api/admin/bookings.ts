@@ -19,6 +19,7 @@ import { authorize, validateCsrf } from '../_lib/admin-auth.js';
 import { sendSms } from '../_lib/sms.js';
 import { checkRateLimit } from '../_lib/rate-limit.js';
 import * as templates from '../../src/lib/sms-templates.js';
+import { BOOKING_STATUS } from '../../src/lib/status.js';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const DEFAULT_PAGE_SIZE = 25;
@@ -505,9 +506,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   if (postAction === 'approve') {
     try {
-      if (row.status !== 'pending_approval') {
+      // Already approved - return pay link if available
+      if (row.status === BOOKING_STATUS.approved_awaiting_payment) {
         const payLink = getPaymentLink(req, row);
-        if (row.status === 'approved_awaiting_payment' && !payLink) {
+        if (!payLink) {
           console.error('[admin/bookings] approved booking is missing payment link details:', {
             bookingRef: row.ref,
           });
@@ -518,15 +520,19 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         }
         return sendJson(res, 200, { ok: true, booking: mapRow(row), status: row.status, payLink });
       }
-      if (!getPaymentLink(req, row)) {
-        console.error('[admin/bookings] pending booking is missing payment link details:', {
-          bookingRef: row.ref,
-        });
-        return sendJson(res, 500, {
+
+      // Only pending_approval or temporarily_reserved can be approved
+      if (
+        row.status !== BOOKING_STATUS.pending_approval &&
+        row.status !== BOOKING_STATUS.temporarily_reserved
+      ) {
+        return sendJson(res, 400, {
           ok: false,
-          error: 'The payment link could not be prepared. Please contact the studio.',
+          error: `Cannot approve booking with status: ${row.status}`,
         });
       }
+
+      const payToken = row.payToken || crypto.randomUUID();
       const now = new Date();
       const conflict = await db
         .select()
@@ -536,9 +542,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
             eq(bookings.requestedDate, row.requestedDate),
             eq(bookings.requestedTime, row.requestedTime),
             or(
-              eq(bookings.status, 'confirmed'),
-              eq(bookings.status, 'approved_awaiting_payment'),
-              eq(bookings.status, 'paid_needs_attention'),
+              eq(bookings.status, BOOKING_STATUS.confirmed),
+              eq(bookings.status, BOOKING_STATUS.approved_awaiting_payment),
+              eq(bookings.status, BOOKING_STATUS.paid_needs_attention),
+              eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
             ),
             sql`${bookings.id} <> ${row.id}`,
           ),
@@ -553,13 +560,22 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       const [updated] = await db
         .update(bookings)
         .set({
-          status: 'approved_awaiting_payment',
+          status: BOOKING_STATUS.approved_awaiting_payment,
           approvedSlotDate: row.requestedDate,
           approvedSlotTime: row.requestedTime,
           paymentDeadline: new Date(now.getTime() + 30 * 60 * 1000),
+          payToken,
           updatedAt: now,
         })
-        .where(and(eq(bookings.id, row.id), eq(bookings.status, 'pending_approval')))
+        .where(
+          and(
+            eq(bookings.id, row.id),
+            or(
+              eq(bookings.status, BOOKING_STATUS.pending_approval),
+              eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
+            ),
+          ),
+        )
         .returning();
       if (!updated) return sendJson(res, 409, { ok: false, error: 'Status changed concurrently.' });
       const target = updated || row;
