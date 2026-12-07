@@ -9,7 +9,7 @@
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { and, eq, gte, lt, or } from 'drizzle-orm';
+import { and, eq, gte, lt, or, isNull } from 'drizzle-orm';
 import { db } from '../src/db/index.js';
 import { availability, bookings } from '../src/db/schema.js';
 import { availabilityCoversBooking, bookingSlotEndTime } from '../src/lib/booking-slots.js';
@@ -86,6 +86,34 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         await expireIfNeeded((t as any).id);
       } catch (e) {
         console.error('[availability] expireIfNeeded failed:', e);
+      }
+    }
+  }
+
+  // Also check and expire temporarily_reserved bookings keyed by requestedDate only
+  const requestedCandidates = await db
+    .select({ id: bookings.id, status: bookings.status, reservedUntil: bookings.reservedUntil })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.requestedDate, startOfDay),
+        or(
+          eq(bookings.status, BOOKING_STATUS.pending_approval),
+          eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
+        ),
+        isNull(bookings.approvedSlotDate),
+      ),
+    );
+  for (const t of requestedCandidates) {
+    if (
+      (t as any).status === BOOKING_STATUS.temporarily_reserved &&
+      (t as any).reservedUntil &&
+      new Date((t as any).reservedUntil).getTime() < new Date().getTime()
+    ) {
+      try {
+        await expireIfNeeded((t as any).id);
+      } catch (e) {
+        console.error('[availability] expireIfNeeded (requested) failed:', e);
       }
     }
   }

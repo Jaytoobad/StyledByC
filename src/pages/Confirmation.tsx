@@ -74,7 +74,8 @@ export function Confirmation() {
             <dd>{serviceName(latest.serviceId)}</dd>
             <dt>Date &amp; time</dt>
             <dd>
-              {dateLabel(latest.date)} &middot; {timeLabel(latest.time)}
+              {latest.date ? dateLabel(latest.date) : 'Not set'} &middot;
+              {latest.time ? timeLabel(latest.time) : 'Not set'}
             </dd>
             <dt>Status</dt>
             <dd>{latest.status}</dd>

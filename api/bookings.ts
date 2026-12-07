@@ -216,6 +216,18 @@ class SlotTakenError extends Error {
 
 // --- Handler --------------------------------------------------------------
 export default async function handler(req: IncomingMessage, res: ServerResponse) {
+  try {
+    return await handleRequest(req, res);
+  } catch (err) {
+    console.error('[bookings] unhandled error:', err instanceof Error ? err.stack : String(err));
+    return sendJson(res, 500, {
+      ok: false,
+      error: 'An unexpected error occurred. Please try again later.',
+    });
+  }
+}
+
+async function handleRequest(req: IncomingMessage, res: ServerResponse) {
   const method = (req.method || 'GET').toUpperCase();
   if (method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -610,3 +622,4 @@ async function handleVerifyReturning(req: IncomingMessage, res: ServerResponse) 
     });
   }
 }
+

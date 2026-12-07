@@ -85,7 +85,7 @@ async function handlePayPage(res: ServerResponse, ref: string, token: string): P
         console.error('[api/pay] expireIfNeeded failed:', e);
       }
       const [row2] = await db.select().from(bookings).where(eq(bookings.id, row.id)).limit(1);
-      if (row2 && row2.status === 'expired') {
+      if (row2 && row2.status === BOOKING_STATUS.expired) {
         return sendJson(res, 403, { ok: false, valid: false, error: 'Link not valid.' });
       }
       if (row2) row = row2;

@@ -214,7 +214,8 @@ export async function confirmPayment(input: ConfirmPaymentInput): Promise<Confir
       status === BOOKING_STATUS.expired ||
       status === BOOKING_STATUS.temporarily_reserved
     ) {
-      const dl = r.paymentDeadline ?? r.reservedUntil ? new Date(r.paymentDeadline ?? r.reservedUntil) : null;
+      const dlValue = r.paymentDeadline ?? r.reservedUntil;
+      const dl = dlValue ? new Date(dlValue) : null;
       if (dl && now.getTime() > dl.getTime() + PAYMENT_GRACE_MS) {
         reason = 'Money received after the reservation deadline.';
       } else {

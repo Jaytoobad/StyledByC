@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Loader2, Mail } from 'lucide-react';
 import { business, isWhatsAppOnlyService, services as configServices } from '../config';
 import { SectionHeading } from './SectionHeading';
@@ -108,7 +108,8 @@ export function BookingFlow() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const pathname = window.location.pathname;
+  const location = useLocation();
+  const pathname = location.pathname;
   const pathClientType = pathname.includes('/book/returning')
     ? 'returning'
     : pathname.includes('/book/guest')
@@ -121,7 +122,7 @@ export function BookingFlow() {
   const [serviceList, setServiceList] = useState<Service[]>([]);
   const [servicesLoading, setServicesLoading] = useState(true);
   const [serviceError, setServiceError] = useState('');
-  const [service, setService] = useState<Service>(configServices[0]);
+  const [service, setService] = useState<Service>(configServices.length > 0 ? configServices[0] : { id: '', name: '', category: 'Brows', description: '', price: 0, duration: 30, image: '', gallery: [] });
   const [step, setStep] = useState(STEP_SERVICE);
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
