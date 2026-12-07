@@ -356,84 +356,31 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const paymentDeadline = new Date(now.getTime() + PAYMENT_WINDOW_MINUTES * 60 * 1000);
 
     try {
-      const result = await db.transaction(async (tx) => {
-        // Lock any existing booking for this slot to prevent TOCTOU races
-        const existing = await tx
-          .select({ id: bookings.id, status: bookings.status })
-          .from(bookings)
-          .where(
-            and(
-              gte(bookings.requestedDate, startOfDay),
-              lt(bookings.requestedDate, endOfDay),
-              eq(bookings.requestedTime, time),
-              or(
-                eq(bookings.status, BOOKING_STATUS.confirmed),
-                eq(bookings.status, BOOKING_STATUS.approved_awaiting_payment),
-                eq(bookings.status, BOOKING_STATUS.paid_needs_attention),
-                eq(bookings.status, BOOKING_STATUS.pending_approval),
-                eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
-              ),
-            ),
-          )
-          .for('update');
-
-        if (existing.length > 0) {
-          throw new SlotTakenError();
-        }
-
-        // Also check approved slot for same time
-        const existingApproved = await tx
-          .select({ id: bookings.id, status: bookings.status })
-          .from(bookings)
-          .where(
-            and(
-              gte(bookings.approvedSlotDate, startOfDay),
-              lt(bookings.approvedSlotDate, endOfDay),
-              eq(bookings.approvedSlotTime, time),
-              or(
-                eq(bookings.status, BOOKING_STATUS.confirmed),
-                eq(bookings.status, BOOKING_STATUS.approved_awaiting_payment),
-                eq(bookings.status, BOOKING_STATUS.paid_needs_attention),
-                eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
-              ),
-            ),
-          )
-          .for('update');
-
-        if (existingApproved.length > 0) {
-          throw new SlotTakenError();
-        }
-
-        // Insert the booking with temporary reservation status
-        const rows = await tx
-          .insert(bookings)
-          .values({
-            ref,
-            status: BOOKING_STATUS.temporarily_reserved,
-            name: String(name).trim(),
-            email: String(email).trim(),
-            phone: String(phone).trim(),
-            clientType: clientType || 'new',
-            serviceId: String(serviceId),
-            serviceName: service.name,
-            servicePriceGhs: service.price,
-            requestedDate: new Date(`${date}T${time}:00Z`),
-            requestedTime: time,
-            questionnaire,
-            policyAccepted: true,
-            policyVersion: POLICY_VERSION,
-            policyAcceptedAt: now,
-            paymentDeadline,
-            payToken,
-            reservedUntil,
-            reservationId,
-          })
-          .returning({ id: bookings.id, ref: bookings.ref });
-
-        return rows[0];
-      });
-
-      booking = result;
+      const rows = await db
+        .insert(bookings)
+        .values({
+          ref,
+          status: BOOKING_STATUS.temporarily_reserved,
+          name: String(name).trim(),
+          email: String(email).trim(),
+          phone: String(phone).trim(),
+          clientType: clientType || 'new',
+          serviceId: String(serviceId),
+          serviceName: service.name,
+          servicePriceGhs: service.price,
+          requestedDate: new Date(`${date}T${time}:00Z`),
+          requestedTime: time,
+          questionnaire,
+          policyAccepted: true,
+          policyVersion: POLICY_VERSION,
+          policyAcceptedAt: now,
+          paymentDeadline,
+          payToken,
+          reservedUntil,
+          reservationId,
+        })
+        .returning({ id: bookings.id, ref: bookings.ref });
+      booking = rows[0];
       break;
     } catch (err) {
       if (err instanceof SlotTakenError) {
