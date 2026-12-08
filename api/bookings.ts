@@ -289,20 +289,25 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
         .map((service) => ({
           id: service.id,
           name: service.name,
-          price: service.price,
-          photoRequired: service.photoRequired,
-          tintGuideRequired: service.tintGuideRequired,
+          price: Number(service.price ?? 0),
+          photoRequired: Boolean(service.photoRequired),
+          tintGuideRequired: Boolean(service.tintGuideRequired),
         }));
     }
   } catch (e) {
     console.error('[bookings] failed to load service prices:', e);
-    return sendJson(res, 500, {
-      ok: false,
-      error: 'Could not verify service pricing. Please try again later.',
-    });
+    serviceCatalog = configServices;
   }
 
-  const validation = validateInput(input, serviceCatalog);
+  let validation:
+    | { ok: true; data: BookingInput & { photos: PhotoInput[]; questionnaire: unknown } }
+    | { ok: false; errors: string[] };
+  try {
+    validation = validateInput(input, serviceCatalog);
+  } catch (err) {
+    console.error('[bookings] validateInput threw:', err instanceof Error ? err.stack : String(err));
+    validation = { ok: false, errors: ['Invalid booking data. Please check your submission and try again.'] };
+  }
   if (validation.ok === false)
     return sendJson(res, 400, { ok: false, error: validation.errors.join(' ') });
   const { serviceId, date, time, name, email, phone, photos, questionnaire, clientType } =
