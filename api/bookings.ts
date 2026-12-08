@@ -346,17 +346,26 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
   const endOfDay = new Date(startOfDay);
   endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
 
-  // Verify the slot is open in the availability table
-  const openSlots = await db
-    .select()
-    .from(availability)
-    .where(
-      and(
-        gte(availability.date, startOfDay),
-        lt(availability.date, endOfDay),
-        eq(availability.isOpen, true),
-      ),
-    );
+  // --- Verify the slot is open in the availability table -------------------
+  let openSlots: any[] = [];
+  try {
+    openSlots = await db
+      .select()
+      .from(availability)
+      .where(
+        and(
+          gte(availability.date, startOfDay),
+          lt(availability.date, endOfDay),
+          eq(availability.isOpen, true),
+        ),
+      );
+  } catch (e) {
+    console.error('[bookings] availability query failed:', e);
+    return sendJson(res, 503, {
+      ok: false,
+      error: 'Could not check slot availability. Please try again.',
+    });
+  }
   if (!availabilityCoversBooking(time, openSlots)) {
     return sendJson(res, 409, { ok: false, error: 'That slot is not available.' });
   }
@@ -403,16 +412,23 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
       if (err instanceof SlotTakenError) {
         return sendJson(res, 409, {
           ok: false,
-          error: 'That slot has just been booked. Please choose another time.',
+          error: 'Slot Unavailable - this time has just been booked. Please choose another slot.',
         });
       }
       if (isSlotConflict(err)) {
         return sendJson(res, 409, {
           ok: false,
-          error: 'That slot has just been booked. Please choose another time.',
+          error: 'Slot Unavailable - this time has just been booked. Please choose another slot.',
         });
       }
-      if (!isUniqueViolation(err)) throw err;
+      if (isUniqueViolation(err)) {
+        continue;
+      }
+      console.error('[bookings] insert failed:', err instanceof Error ? err.stack : String(err));
+      return sendJson(res, 500, {
+        ok: false,
+        error: 'Could not create the booking. Please try again.',
+      });
     }
   }
   if (!booking) {
