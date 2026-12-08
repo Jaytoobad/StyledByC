@@ -430,6 +430,7 @@ export function AdminServices(props: AdminServicesProps) {
             </div>
             <div>
               <label
+                htmlFor="service-primary-image"
                 style={{ display: 'block', fontSize: 12, color: 'var(--sb-grey)', marginBottom: 4 }}
               >
                 Primary image upload

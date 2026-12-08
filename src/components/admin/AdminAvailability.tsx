@@ -141,8 +141,9 @@ export function AdminAvailability() {
       )}
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
-        <label style={{ fontSize: 13, color: 'var(--sb-grey)', whiteSpace: 'nowrap' }}>Date</label>
+        <label htmlFor="admin-availability-date" style={{ fontSize: 13, color: 'var(--sb-grey)', whiteSpace: 'nowrap' }}>Date</label>
         <input
+          id="admin-availability-date"
           type="date"
           value={selectedDate}
           onChange={(e) => setSelectedDate(e.target.value)}

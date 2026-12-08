@@ -13,7 +13,6 @@ import {
   RESERVATION_FEE_GHS,
   PAYMENT_WINDOW_MINUTES,
   AVAILABILITY_FALLBACK,
-  getBookingStartTimes,
 } from '../config/booking';
 import { isAllowedBookingTime } from '../lib/booking-slots';
 import { startOfDayUTC, addDaysUTC } from '../lib/timezone';
@@ -122,7 +121,20 @@ export function BookingFlow() {
   const [serviceList, setServiceList] = useState<Service[]>([]);
   const [servicesLoading, setServicesLoading] = useState(true);
   const [serviceError, setServiceError] = useState('');
-  const [service, setService] = useState<Service>(configServices.length > 0 ? configServices[0] : { id: '', name: '', category: 'Brows', description: '', price: 0, duration: 30, image: '', gallery: [] });
+  const [service, setService] = useState<Service>(
+    configServices.length > 0
+      ? configServices[0]
+      : {
+          id: '',
+          name: '',
+          category: 'Brows',
+          description: '',
+          price: 0,
+          duration: 30,
+          image: '',
+          gallery: [],
+        },
+  );
   const [step, setStep] = useState(STEP_SERVICE);
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
@@ -245,45 +257,52 @@ export function BookingFlow() {
     }
   }, [serviceId, serviceList]);
 
-  const allSlots = useMemo(() => (date ? getBookingStartTimes(date) : []), [date]);
   const [available, setAvailable] = useState<string[]>([]);
-  const availabilityCache = useRef<Map<string, string[]>>(new Map());
+  const [availabilityByDate, setAvailabilityByDate] = useState<Record<string, string[]> | null>(
+    null,
+  );
+  const [calendarAvailabilityReady, setCalendarAvailabilityReady] = useState(false);
+  const [selectedAvailabilityLoading, setSelectedAvailabilityLoading] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState('');
+  const calendarStartDate = useMemo(() => startOfDayUTC().toISOString().slice(0, 10), []);
 
   useEffect(() => {
-    if (!date) {
-      setAvailable([]);
-      return;
-    }
-    const cached = availabilityCache.current.get(date);
-    if (cached) {
-      setAvailable(cached);
-      return;
-    }
     let cancelled = false;
-    fetch(`/api/availability?date=${encodeURIComponent(date)}`)
-      .then(async (r) => {
+    void (async () => {
+      try {
+        const response = await fetch(
+          `/api/availability?from=${encodeURIComponent(calendarStartDate)}&days=${AVAILABILITY_FALLBACK.daysAhead}`,
+        );
+        const data = await response.json();
+        if (!response.ok || !data.ok || !Array.isArray(data.days)) {
+          throw new Error('Availability calendar response was invalid.');
+        }
+        const nextAvailability: Record<string, string[]> = {};
+        for (const day of data.days) {
+          if (typeof day.date !== 'string' || !Array.isArray(day.slots)) continue;
+          nextAvailability[day.date] = day.slots
+            .map((slot: { startTime?: unknown }) => slot.startTime)
+            .filter(
+              (startTime: unknown): startTime is string =>
+                typeof startTime === 'string' && isAllowedBookingTime(startTime, day.date),
+            );
+        }
         if (cancelled) return;
-        const data = (await r.json().catch((error) => {
-          console.error('[bookings] availability response was not valid JSON:', error);
-          return {};
-        })) as { ok?: boolean; slots?: Array<{ startTime: string }> };
-        const slots =
-          r.ok && data.slots
-            ? data.slots
-                .map((s) => s.startTime)
-                .filter((startTime) => isAllowedBookingTime(startTime, date))
-            : allSlots;
-        availabilityCache.current.set(date, slots);
-        if (!cancelled) setAvailable(slots);
-      })
-      .catch((error) => {
-        console.error('[bookings] availability request failed; showing fallback slots:', error);
-        if (!cancelled) setAvailable(allSlots);
-      });
+        setAvailabilityByDate(nextAvailability);
+        setCalendarAvailabilityReady(true);
+        setAvailabilityError('');
+      } catch (error) {
+        console.error('[bookings] availability calendar request failed:', error);
+        if (cancelled) return;
+        setAvailabilityByDate({});
+        setCalendarAvailabilityReady(true);
+        setAvailabilityError('Could not load appointment availability. Please try again.');
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, [date, allSlots]);
+  }, [calendarStartDate]);
 
   const dateOptions = useMemo<{ date: string; blocked: boolean }[]>(() => {
     const result: { date: string; blocked: boolean }[] = [];
@@ -299,6 +318,62 @@ export function BookingFlow() {
     }
     return result;
   }, []);
+
+  const visibleDateOptions = useMemo(
+    () =>
+      dateOptions.filter(
+        ({ date: dateOption }) => (availabilityByDate?.[dateOption]?.length ?? 0) > 0,
+      ),
+    [availabilityByDate, dateOptions],
+  );
+
+  useEffect(() => {
+    if (!date || !calendarAvailabilityReady) {
+      setAvailable([]);
+      setSelectedAvailabilityLoading(false);
+      return;
+    }
+
+    const selectedDate = date;
+    let cancelled = false;
+    setAvailable([]);
+    setSelectedAvailabilityLoading(true);
+    setAvailabilityError('');
+
+    void (async () => {
+      try {
+        const response = await fetch(`/api/availability?date=${encodeURIComponent(selectedDate)}`);
+        const data = await response.json();
+        if (!response.ok || !data.ok || !Array.isArray(data.slots)) {
+          throw new Error('Selected date availability response was invalid.');
+        }
+        const slots = data.slots
+          .map((slot: { startTime?: unknown }) => slot.startTime)
+          .filter(
+            (startTime: unknown): startTime is string =>
+              typeof startTime === 'string' && isAllowedBookingTime(startTime, selectedDate),
+          );
+        if (cancelled) return;
+        setAvailable(slots);
+        setAvailabilityByDate((current) => ({ ...(current ?? {}), [selectedDate]: slots }));
+        if (slots.length === 0) {
+          setDate((current) => (current === selectedDate ? '' : current));
+        }
+      } catch (error) {
+        console.error('[bookings] selected date availability request failed:', error);
+        if (cancelled) return;
+        setAvailable([]);
+        setDate((current) => (current === selectedDate ? '' : current));
+        setAvailabilityError('Could not confirm availability for this date. Please try again.');
+      } finally {
+        if (!cancelled) setSelectedAvailabilityLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [calendarAvailabilityReady, date]);
 
   const next = () => {
     setApiError('');
@@ -461,18 +536,25 @@ export function BookingFlow() {
     if (date) {
       try {
         const fresh = await fetch(`/api/availability?date=${encodeURIComponent(date)}`);
-        if (fresh.ok) {
-          const data = await fresh.json();
-          if (data.isDayFullyBooked || !data.slots?.some((s: any) => s.startTime === time)) {
-            setApiError('That slot is no longer available. Please choose another time.');
-            availabilityCache.current.delete(date);
-            setAvailable([]);
-            setSubmitting(false);
-            return;
-          }
+        const data = await fresh.json();
+        if (!fresh.ok || !data.ok || !Array.isArray(data.slots)) {
+          throw new Error('Availability refresh response was invalid.');
         }
-      } catch {
-        // If refresh fails, proceed and let the server decide.
+        if (!data.slots.some((slot: { startTime?: unknown }) => slot.startTime === time)) {
+          setApiError('That slot is no longer available. Please choose another time.');
+          setAvailable((current) => current.filter((slot) => slot !== time));
+          setAvailabilityByDate((current) => ({
+            ...(current ?? {}),
+            [date]: (current?.[date] ?? []).filter((slot) => slot !== time),
+          }));
+          setTime('');
+          setDate('');
+          return;
+        }
+      } catch (error) {
+        console.error('[bookings] availability refresh failed:', error);
+        setApiError('Could not confirm this slot is available. Please try again.');
+        return;
       }
     }
 
@@ -543,7 +625,12 @@ export function BookingFlow() {
       const result = await submitBooking(payload);
       if (!result.ok || !result.booking) {
         if (result.error?.includes('just been booked')) {
-          availabilityCache.current.delete(date);
+          setAvailable((current) => current.filter((slot) => slot !== time));
+          setAvailabilityByDate((current) => ({
+            ...(current ?? {}),
+            [date]: (current?.[date] ?? []).filter((slot) => slot !== time),
+          }));
+          setTime('');
         }
         setApiError(result.error || 'Your request could not be submitted. Please try again.');
         setSubmitting(false);
@@ -706,7 +793,7 @@ export function BookingFlow() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {serviceList
                     .filter((s) => !isWhatsAppOnlyService(s.id))
-                    .map((s) => (
+                    .map((s, idx) => (
                       <button
                         key={s.id}
                         type="button"
@@ -718,7 +805,13 @@ export function BookingFlow() {
                         }}
                         style={{ minHeight: 44 }}
                       >
-                        <input type="radio" name="service" checked={service.id === s.id} readOnly />
+                        <input
+                          type="radio"
+                          name="service"
+                          id={`service-${idx}`}
+                          checked={service.id === s.id}
+                          readOnly
+                        />
                         <span>
                           <span className="choice-name">{s.name}</span>
                           <span className="choice-meta">
@@ -953,7 +1046,7 @@ export function BookingFlow() {
                 <legend style={{ fontSize: 16, marginBottom: 8 }}>
                   Tick any conditions that apply to you:
                 </legend>
-                {BROW_QUESTIONNAIRE_ITEMS.map((item) => (
+                {BROW_QUESTIONNAIRE_ITEMS.map((item, qIdx) => (
                   <label
                     key={item}
                     style={{
@@ -968,6 +1061,7 @@ export function BookingFlow() {
                   >
                     <input
                       type="checkbox"
+                      id={`q-condition-${qIdx}`}
                       checked={questionnaireConditions.includes(item)}
                       onChange={(event) => {
                         setQuestionnaireNoneApply(false);
@@ -994,6 +1088,7 @@ export function BookingFlow() {
                 >
                   <input
                     type="checkbox"
+                    id="q-none-apply"
                     checked={questionnaireNoneApply}
                     onChange={(event) => {
                       setQuestionnaireNoneApply(event.target.checked);
@@ -1072,6 +1167,7 @@ export function BookingFlow() {
                 >
                   <input
                     type="checkbox"
+                    id="photos-consent"
                     checked={photosConsent}
                     onChange={(e) => setPhotosConsent(e.target.checked)}
                     style={{
@@ -1095,36 +1191,52 @@ export function BookingFlow() {
               </SectionHeading>
               <p className="booking-sub">Select a day and an available appointment slot.</p>
               <div className="booking-field">
-                <label>Appointment date</label>
+                <span className="booking-field-label">Appointment date</span>
                 <div className="times">
-                  {dateOptions.map(({ date: d, blocked }) => (
-                    <button
-                      key={d}
-                      type="button"
-                      className={`time-chip ${date === d ? 'selected' : ''} ${
-                        blocked ? 'unavailable' : ''
-                      }`}
-                      onClick={() => {
-                        setDate(d);
-                        setTime('');
-                      }}
-                      style={{ minHeight: 44, fontSize: 16 }}
-                    >
-                      {new Date(d + 'T00:00:00').toLocaleDateString(undefined, {
-                        weekday: 'short',
-                        month: 'short',
-                        day: 'numeric',
-                      })}
-                      {blocked && <span className="unavailable-label">Unavailable</span>}
-                    </button>
-                  ))}
+                  {!calendarAvailabilityReady ? (
+                    <p className="no-slots">Checking available dates...</p>
+                  ) : visibleDateOptions.length > 0 ? (
+                    visibleDateOptions.map(({ date: d }) => (
+                      <button
+                        key={d}
+                        type="button"
+                        className={`time-chip ${date === d ? 'selected' : ''}`}
+                        onClick={() => {
+                          if (date === d) return;
+                          setDate(d);
+                          setTime('');
+                          setAvailable([]);
+                          setSelectedAvailabilityLoading(true);
+                        }}
+                        style={{ minHeight: 44, fontSize: 16 }}
+                      >
+                        {new Date(d + 'T00:00:00').toLocaleDateString(undefined, {
+                          weekday: 'short',
+                          month: 'short',
+                          day: 'numeric',
+                        })}
+                      </button>
+                    ))
+                  ) : (
+                    <p className="no-slots">
+                      No dates are currently available. Please check back soon or contact the
+                      studio.
+                    </p>
+                  )}
+                  {availabilityError && (
+                    <p className="form-error" role="alert">
+                      {availabilityError}
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="booking-field">
-                <label>Appointment time</label>
+                <span className="booking-field-label">Appointment time</span>
                 <div className="times">
                   {date ? (
-                    available.length ? (
+                    selectedAvailabilityLoading ? (
+                      <p className="no-slots">Checking this date's latest availability...</p>
+                    ) : available.length ? (
                       available.map((t) => (
                         <button
                           key={t}
@@ -1215,6 +1327,7 @@ export function BookingFlow() {
                   >
                     <input
                       type="checkbox"
+                      id="tint-preparation-consent"
                       checked={consent}
                       onChange={(e) => setConsent(e.target.checked)}
                       style={{ width: 18, height: 18, marginTop: 2, accentColor: '#101010' }}
@@ -1457,6 +1570,7 @@ export function BookingFlow() {
                 >
                   <input
                     type="checkbox"
+                    id="policy-accepted"
                     checked={policyAccepted}
                     onChange={(e) => setPolicyAccepted(e.target.checked)}
                     style={{
@@ -1586,6 +1700,7 @@ export function BookingFlow() {
                 >
                   <input
                     type="checkbox"
+                    id="policy-accepted-payment"
                     checked={policyAccepted}
                     onChange={(e) => setPolicyAccepted(e.target.checked)}
                     style={{
@@ -1611,12 +1726,11 @@ export function BookingFlow() {
                   </span>
                 </label>
               </div>
-
               <div className="booking-field">
                 <p style={{ fontSize: 15, color: 'var(--sb-grey)' }}>
-                  Once submitted, we will review your request and send you a checkout link by SMS.
-                  Use the link to pay the GH₵
-                  {RESERVATION_FEE_GHS} reservation fee and secure your slot.
+                  Your request has been submitted. We will review it and reply by SMS. If approved,
+                  you will have {PAYMENT_WINDOW_MINUTES} minutes to pay the GH₵
+                  {RESERVATION_FEE_GHS} reservation fee to secure your slot.
                 </p>
               </div>
             </>

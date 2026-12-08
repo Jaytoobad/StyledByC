@@ -46,6 +46,16 @@ export function availabilityCoversBooking(
   return false;
 }
 
+export function getAvailableBookingStartTimes(
+  date: string,
+  intervals: AvailabilityInterval[],
+  takenTimes: ReadonlySet<string>,
+): string[] {
+  return getBookingStartTimes(date).filter(
+    (time) => availabilityCoversBooking(time, intervals) && !takenTimes.has(time),
+  );
+}
+
 export function bookingSlotEndTime(time: string): string {
   const start = timeToMinutes(time);
   if (start === null || !isAllowedBookingTime(time)) {

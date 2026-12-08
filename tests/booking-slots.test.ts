@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   availabilityCoversBooking,
   bookingSlotEndTime,
+  getAvailableBookingStartTimes,
   isAllowedBookingTime,
 } from '../src/lib/booking-slots.js';
 
@@ -45,6 +46,24 @@ describe('restricted booking slots', () => {
     assert.strictEqual(
       availabilityCoversBooking('14:00', [{ startTime: '14:00', endTime: '16:00' }]),
       false,
+    );
+  });
+
+  it('does not return booking times that have already been taken', () => {
+    const intervals = [
+      { startTime: '13:00', endTime: '14:00' },
+      { startTime: '14:00', endTime: '15:00' },
+      { startTime: '15:00', endTime: '16:00' },
+      { startTime: '16:00', endTime: '17:00' },
+    ];
+
+    assert.deepStrictEqual(
+      getAvailableBookingStartTimes('2026-12-08', intervals, new Set(['13:30'])),
+      ['15:30'],
+    );
+    assert.deepStrictEqual(
+      getAvailableBookingStartTimes('2026-12-08', intervals, new Set(['13:30', '15:30'])),
+      [],
     );
   });
 

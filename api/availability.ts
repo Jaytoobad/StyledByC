@@ -9,10 +9,10 @@
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { and, eq, gte, lt, or, isNull } from 'drizzle-orm';
+import { and, eq, gte, isNull, lt, or } from 'drizzle-orm';
 import { db } from '../src/db/index.js';
 import { availability, bookings } from '../src/db/schema.js';
-import { availabilityCoversBooking, bookingSlotEndTime } from '../src/lib/booking-slots.js';
+import { bookingSlotEndTime, getAvailableBookingStartTimes } from '../src/lib/booking-slots.js';
 import { getBookingStartTimes } from '../src/config/booking.js';
 import { BOOKING_STATUS } from '../src/lib/status.js';
 
@@ -35,96 +35,103 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   const url = new URL(req.url ?? '', `http://${req.headers.host ?? 'localhost'}`);
   const date = url.searchParams.get('date');
-  if (!looksLikeDate(date)) {
+  const from = url.searchParams.get('from');
+  const daysParam = url.searchParams.get('days');
+  const isRangeRequest = from !== null;
+  const days = Number(daysParam);
+  if (
+    (isRangeRequest &&
+      (!looksLikeDate(from) ||
+        !Number.isInteger(days) ||
+        days < 1 ||
+        days > 31 ||
+        date !== null)) ||
+    (!isRangeRequest && !looksLikeDate(date))
+  ) {
     return sendJson(res, 400, { ok: false, error: 'Please provide a valid date.' });
   }
-  const dateStr: string = date!;
 
-  const startOfDay = new Date(`${dateStr}T00:00:00Z`);
-  const endOfDay = new Date(startOfDay);
-  endOfDay.setUTCDate(endOfDay.getUTCDate() + 1);
+  const startDate = isRangeRequest ? from! : date!;
+  const dateStrings = isRangeRequest
+    ? Array.from({ length: days }, (_, index) => {
+        const day = new Date(`${startDate}T00:00:00Z`);
+        day.setUTCDate(day.getUTCDate() + index);
+        return day.toISOString().slice(0, 10);
+      })
+    : [startDate];
+  const startOfRange = new Date(`${startDate}T00:00:00Z`);
+  const endOfRange = new Date(startOfRange);
+  endOfRange.setUTCDate(endOfRange.getUTCDate() + dateStrings.length);
 
   const slots = await db
     .select()
     .from(availability)
     .where(
       and(
-        gte(availability.date, startOfDay),
-        lt(availability.date, endOfDay),
+        gte(availability.date, startOfRange),
+        lt(availability.date, endOfRange),
         eq(availability.isOpen, true),
       ),
     )
     .orderBy(availability.startTime);
 
-  const openIntervals = slots.map((slot) => ({
-    startTime: slot.startTime,
-    endTime: slot.endTime,
-  }));
+  const openIntervalsByDate = new Map<string, Array<{ startTime: string; endTime: string }>>();
+  for (const slot of slots) {
+    const slotDate = slot.date.toISOString().slice(0, 10);
+    const intervals = openIntervalsByDate.get(slotDate) ?? [];
+    intervals.push({ startTime: slot.startTime, endTime: slot.endTime });
+    openIntervalsByDate.set(slotDate, intervals);
+  }
 
   const { expireIfNeeded } = await import('../src/lib/expire.js');
   const takenCandidates = await db
-    .select({ id: bookings.id, status: bookings.status, paymentDeadline: bookings.paymentDeadline })
-    .from(bookings)
-    .where(
-      and(
-        eq(bookings.approvedSlotDate, startOfDay),
-        or(
-          eq(bookings.status, BOOKING_STATUS.confirmed),
-          eq(bookings.status, BOOKING_STATUS.approved_awaiting_payment),
-          eq(bookings.status, BOOKING_STATUS.paid_needs_attention),
-          eq(bookings.status, BOOKING_STATUS.pending_approval),
-          eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
-        ),
-      ),
-    );
-  for (const t of takenCandidates) {
-    if (
-      (t as any).status === BOOKING_STATUS.approved_awaiting_payment ||
-      (t as any).status === BOOKING_STATUS.temporarily_reserved
-    ) {
-      try {
-        await expireIfNeeded((t as any).id);
-      } catch (e) {
-        console.error('[availability] expireIfNeeded failed:', e);
-      }
-    }
-  }
-
-  // Also check and expire temporarily_reserved bookings keyed by requestedDate only
-  const requestedCandidates = await db
-    .select({ id: bookings.id, status: bookings.status, reservedUntil: bookings.reservedUntil })
-    .from(bookings)
-    .where(
-      and(
-        eq(bookings.requestedDate, startOfDay),
-        or(
-          eq(bookings.status, BOOKING_STATUS.pending_approval),
-          eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
-        ),
-        isNull(bookings.approvedSlotDate),
-      ),
-    );
-  for (const t of requestedCandidates) {
-    if (
-      (t as any).status === BOOKING_STATUS.temporarily_reserved &&
-      (t as any).reservedUntil &&
-      new Date((t as any).reservedUntil).getTime() < new Date().getTime()
-    ) {
-      try {
-        await expireIfNeeded((t as any).id);
-      } catch (e) {
-        console.error('[availability] expireIfNeeded (requested) failed:', e);
-      }
-    }
-  }
-  const taken = await db
-    .select({ approvedSlotTime: bookings.approvedSlotTime, requestedTime: bookings.requestedTime })
+    .select({ id: bookings.id, status: bookings.status })
     .from(bookings)
     .where(
       and(
         or(
           and(
-            eq(bookings.approvedSlotDate, startOfDay),
+            gte(bookings.approvedSlotDate, startOfRange),
+            lt(bookings.approvedSlotDate, endOfRange),
+            or(
+              eq(bookings.status, BOOKING_STATUS.approved_awaiting_payment),
+              eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
+            ),
+          ),
+          and(
+            gte(bookings.requestedDate, startOfRange),
+            lt(bookings.requestedDate, endOfRange),
+            isNull(bookings.approvedSlotDate),
+            eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
+          ),
+        ),
+      ),
+    );
+  await Promise.all(
+    takenCandidates.map(async (t) => {
+      try {
+        await expireIfNeeded(t.id);
+      } catch (e) {
+        console.error('[availability] expireIfNeeded failed:', e);
+      }
+    }),
+  );
+
+  const taken = await db
+    .select({
+      approvedSlotDate: bookings.approvedSlotDate,
+      approvedSlotTime: bookings.approvedSlotTime,
+      requestedDate: bookings.requestedDate,
+      requestedTime: bookings.requestedTime,
+      status: bookings.status,
+    })
+    .from(bookings)
+    .where(
+      and(
+        or(
+          and(
+            gte(bookings.approvedSlotDate, startOfRange),
+            lt(bookings.approvedSlotDate, endOfRange),
             or(
               eq(bookings.status, BOOKING_STATUS.confirmed),
               eq(bookings.status, BOOKING_STATUS.approved_awaiting_payment),
@@ -133,7 +140,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
             ),
           ),
           and(
-            eq(bookings.requestedDate, startOfDay),
+            gte(bookings.requestedDate, startOfRange),
+            lt(bookings.requestedDate, endOfRange),
             or(
               eq(bookings.status, BOOKING_STATUS.pending_approval),
               eq(bookings.status, BOOKING_STATUS.temporarily_reserved),
@@ -142,28 +150,51 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         ),
       ),
     );
-  const takenTimes = new Set(
-    taken
-      .map((r: any) => r.approvedSlotTime ?? r.requestedTime)
-      .filter(Boolean),
-  );
 
-  const allTimes = getBookingStartTimes(dateStr);
-  const availableTimes = allTimes.filter(
-    (time) =>
-      availabilityCoversBooking(time, openIntervals) && !takenTimes.has(time),
-  );
-  const isDayFullyBooked = availableTimes.length === 0 && allTimes.length > 0;
+  const takenTimesByDate = new Map<string, Set<string>>();
+  const addTakenTime = (day: Date | null, time: string | null) => {
+    if (!day || !time) return;
+    const dateKey = day.toISOString().slice(0, 10);
+    const times = takenTimesByDate.get(dateKey) ?? new Set<string>();
+    times.add(time);
+    takenTimesByDate.set(dateKey, times);
+  };
+  for (const booking of taken) {
+    if (
+      booking.status === BOOKING_STATUS.confirmed ||
+      booking.status === BOOKING_STATUS.approved_awaiting_payment ||
+      booking.status === BOOKING_STATUS.paid_needs_attention ||
+      booking.status === BOOKING_STATUS.temporarily_reserved
+    ) {
+      addTakenTime(booking.approvedSlotDate, booking.approvedSlotTime);
+    }
+    if (
+      booking.status === BOOKING_STATUS.pending_approval ||
+      booking.status === BOOKING_STATUS.temporarily_reserved
+    ) {
+      addTakenTime(booking.requestedDate, booking.requestedTime);
+    }
+  }
 
-  return sendJson(res, 200, {
-    ok: true,
-    date: dateStr,
-    isDayFullyBooked,
-    totalSlots: allTimes.length,
-    availableSlots: availableTimes.length,
-    slots: availableTimes.map((startTime) => ({
-      startTime,
-      endTime: bookingSlotEndTime(startTime),
-    })),
+  const dayResults = dateStrings.map((dateStr) => {
+    const openIntervals = openIntervalsByDate.get(dateStr) ?? [];
+    const takenTimes = takenTimesByDate.get(dateStr) ?? new Set<string>();
+    const allTimes = getBookingStartTimes(dateStr);
+    const availableTimes = getAvailableBookingStartTimes(dateStr, openIntervals, takenTimes);
+    return {
+      date: dateStr,
+      isDayFullyBooked: availableTimes.length === 0 && allTimes.length > 0,
+      totalSlots: allTimes.length,
+      availableSlots: availableTimes.length,
+      slots: availableTimes.map((startTime) => ({
+        startTime,
+        endTime: bookingSlotEndTime(startTime),
+      })),
+    };
   });
+
+  if (isRangeRequest) {
+    return sendJson(res, 200, { ok: true, from: startDate, days: dayResults });
+  }
+  return sendJson(res, 200, { ok: true, ...dayResults[0] });
 }
