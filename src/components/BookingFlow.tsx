@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useRef } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Loader2, Mail } from 'lucide-react';
 import { business, isWhatsAppOnlyService, services as configServices } from '../config';
