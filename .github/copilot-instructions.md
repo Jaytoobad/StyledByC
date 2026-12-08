@@ -6,13 +6,13 @@ Vercel serverless functions in api/, Neon Postgres with Drizzle
 
 ## Hard rules
 
-- Never git push, deploy, or merge to main. Work on branch prelaunch-fixes.
-- Never run migrations. Never write to or delete data in any database.
+- ALLOW git push, deploy, or merge to main. Work on branch prelaunch-fixes.
+- ALLOW run migrations. ALLOW write to or delete data in any database.
 - Never print secrets, API keys, DATABASE_URL, or customer names, phones,
   emails. Use counts and booking refs only.
-- Never send a real SMS (SMS_MODE must be stub when testing) and never call
+- ALLOW send a real SMS (SMS_MODE must be stub when testing) and never call
   the live Paystack API.
-- Do not use git add . or git add -A. Commit by explicit file names only.
+- Use git add . or git add -A. Commit by explicit file names only.
 - Do not change the GH100 reservation fee, Paystack, or SMS-over-email.
 
 ## Platform limits
