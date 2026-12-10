@@ -168,7 +168,7 @@ export function BookingFlow() {
 
   const isGuest = clientType === 'guest';
   const needsQuestionnaire = (isNewClient || isGuest) && !isWhatsAppOnlyService(service.id);
-  const showPhotos = (isNewClient || isGuest) && needsQuestionnaire;
+  const showPhotos = isNewClient && needsQuestionnaire;
 
   const stepOrder = useMemo<number[]>(() => {
     const order: number[] = [STEP_SERVICE];
@@ -178,7 +178,6 @@ export function BookingFlow() {
       order.push(STEP_DATETIME, STEP_DETAILS, STEP_REVIEW);
     } else if (isGuest) {
       if (needsQuestionnaire) order.push(STEP_QUESTIONNAIRE);
-      if (showPhotos) order.push(STEP_PHOTOS);
       order.push(STEP_DATETIME, STEP_DETAILS, STEP_PAYMENT_WAITING);
     } else {
       order.push(STEP_VERIFY_RETURNING, STEP_WELCOME_BACK, STEP_DATETIME, STEP_PAYMENT_WAITING);

@@ -180,7 +180,7 @@ function validateInput(
   const q = validateBrowQuestionnaire(b.questionnaire, !!service);
   if (q.ok === false) return { ok: false, errors: [q.error] };
 
-  const photos = validatePhotos(b.photos, service?.photoRequired ?? false);
+  const photos = validatePhotos(b.photos, Boolean(service?.photoRequired && String(b.clientType) !== 'guest'));
   if (photos.ok === false) errors.push(photos.error);
 
   if (errors.length) return { ok: false, errors };
