@@ -771,23 +771,6 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
   if (checkingSession || !authenticated) {
     return (
       <div className="admin-login-page">
-        {/* Login header: logo + "Back to site" link (login route only) */}
-        <header className="admin-login-header">
-          <div className="admin-login-brand">
-            <img src="/styledbyC.png" alt="StyledByC" className="admin-login-logo" />
-          </div>
-          <a
-            href="/"
-            className="admin-login-back"
-            onClick={(e) => {
-              e.preventDefault();
-              window.location.href = '/';
-            }}
-          >
-            Back to site
-          </a>
-        </header>
-
         <main className="admin-login-main">
           <div className="admin-login-card">
             <div className="admin-login-lock">🔒</div>
