@@ -227,6 +227,7 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -767,153 +768,97 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
     return 'summary-card-default';
   };
 
-  if (checkingSession) {
+  if (checkingSession || !authenticated) {
     return (
-      <div
-        className="admin-page"
-        style={{
-          fontFamily: 'var(--sb-sans)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          minHeight: '40vh',
-        }}
-      >
-        <div className="card admin-login-card">
-          <h1 className="admin-title">Booking Admin</h1>
-          <p className="admin-subtitle">Checking session...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!authenticated) {
-    if (import.meta.env.DEV) {
-      return (
-        <div className="admin-page" style={{ fontFamily: 'var(--sb-sans)' }}>
-          <div className="container admin-login">
-            <div className="card admin-login-card">
-              <h1 className="admin-title">Booking Admin</h1>
-              <p className="admin-subtitle">Sign in to manage bookings, or use demo mode.</p>
-              {loginError && <div className="admin-error-inline">{loginError}</div>}
-              <div
-                className="admin-token-row"
-                style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}
-              >
-                <div>
-                  <label
-                    htmlFor="admin-email"
-                    style={{ display: 'block', marginBottom: 6, fontSize: 14 }}
-                  >
-                    Email
-                  </label>
-                  <input
-                    id="admin-email"
-                    name="email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@example.com"
-                    className="admin-input"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="admin-password"
-                    style={{ display: 'block', marginBottom: 6, fontSize: 14 }}
-                  >
-                    Password
-                  </label>
-                  <input
-                    id="admin-password"
-                    name="password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Password"
-                    className="admin-input"
-                  />
-                </div>
-              </div>
-              <button
-                onClick={handleLogin}
-                disabled={loggingIn}
-                className="btn btn-primary admin-full-btn"
-              >
-                {loggingIn ? 'Signing in...' : 'Sign in'}
-              </button>
-              <p style={{ marginTop: 12, fontSize: 13, color: 'var(--sb-grey)' }}>
-                Or{' '}
-                <button
-                  onClick={() => {
-                    setAuthenticated(true);
-                    load();
-                  }}
-                  className="btn-link"
-                >
-                  use demo data
-                </button>
-              </p>
-            </div>
+      <div className="admin-login-page">
+        {/* Login header: logo + "Back to site" link (login route only) */}
+        <header className="admin-login-header">
+          <div className="admin-login-brand">
+            <img src="/styledbyC.png" alt="StyledByC" className="admin-login-logo" />
           </div>
-        </div>
-      );
-    }
-    return (
-      <div className="admin-page" style={{ fontFamily: 'var(--sb-sans)' }}>
-        <div className="container admin-login">
-          <div className="card admin-login-card">
-            <h1 className="admin-title">Booking Admin</h1>
-            <p className="admin-subtitle">Sign in to manage bookings.</p>
-            {loginError && <div className="admin-error-inline">{loginError}</div>}
-            <div
-              className="admin-token-row"
-              style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}
-            >
-              <div>
-                <label
-                  htmlFor="admin-email"
-                  style={{ display: 'block', marginBottom: 6, fontSize: 14 }}
-                >
-                  Email
-                </label>
+          <a
+            href="/"
+            className="admin-login-back"
+            onClick={(e) => {
+              e.preventDefault();
+              window.location.href = '/';
+            }}
+          >
+            Back to site
+          </a>
+        </header>
+
+        <main className="admin-login-main">
+          <div className="admin-login-card">
+            <div className="admin-login-lock">🔒</div>
+            <h1 className="admin-login-title">Booking admin</h1>
+            <p className="admin-login-subtitle">Sign in to manage bookings.</p>
+
+            {loginError && (
+              <div className="admin-login-error" role="alert">
+                {loginError}
+              </div>
+            )}
+
+            <form onSubmit={handleLogin} noValidate>
+              <div className="admin-login-field">
+                <label htmlFor="admin-email">Email</label>
                 <input
                   id="admin-email"
                   name="email"
                   type="email"
+                  autoComplete="username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@example.com"
-                  className="admin-input"
+                  placeholder="name@company.com"
+                  className="admin-login-input"
                 />
               </div>
-              <div>
-                <label
-                  htmlFor="admin-password"
-                  style={{ display: 'block', marginBottom: 6, fontSize: 14 }}
-                >
-                  Password
-                </label>
+
+              <div className="admin-login-field admin-login-field-password">
+                <label htmlFor="admin-password">Password</label>
                 <input
                   id="admin-password"
                   name="password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password"
-                  className="admin-input"
+                  className="admin-login-input"
                 />
+                <button
+                  type="button"
+                  className="admin-login-password-toggle"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? '🙈' : '👁'}
+                </button>
               </div>
-            </div>
-            <button
-              onClick={handleLogin}
-              disabled={loggingIn}
-              className="btn btn-primary admin-full-btn"
-            >
-              {loggingIn ? 'Signing in...' : 'Sign in'}
-            </button>
+
+              <button type="submit" disabled={loggingIn} className="admin-login-btn">
+                {loggingIn ? 'Signing in…' : 'Sign in'}
+              </button>
+            </form>
+
+            {import.meta.env.DEV && (
+              <p className="admin-login-demo">
+                Or{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthenticated(true);
+                    load();
+                  }}
+                  className="admin-login-demo-btn"
+                >
+                  use demo data
+                </button>
+              </p>
+            )}
           </div>
-        </div>
+        </main>
       </div>
     );
   }
