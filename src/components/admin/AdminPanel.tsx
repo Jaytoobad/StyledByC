@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, LogOut, X } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
 import SiteImagesManager from './SiteImagesManager';
@@ -527,7 +527,8 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
     /* eslint-disable-next-line */
   }, [authenticated]);
 
-  async function handleLogin() {
+  async function handleLogin(event: React.FormEvent) {
+    event.preventDefault();
     setLoginError('');
     setLoggingIn(true);
     try {
