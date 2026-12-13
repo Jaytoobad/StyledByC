@@ -98,11 +98,11 @@ function setAuthCookies(
 ): void {
   const secureFlag = secure ? '; Secure' : '';
   const sessionCookie = sessionToken
-    ? `admin_session=${sessionToken}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secureFlag}`
-    : `admin_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secureFlag}`;
+    ? `admin_session=${sessionToken}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secureFlag}`
+    : `admin_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureFlag}`;
   const csrfCookie = csrfToken
-    ? `XSRF-TOKEN=${csrfToken}; SameSite=Strict; Path=/; Max-Age=${maxAge}${secureFlag}`
-    : `XSRF-TOKEN=; SameSite=Strict; Path=/; Max-Age=0${secureFlag}`;
+    ? `XSRF-TOKEN=${csrfToken}; SameSite=Lax; Path=/; Max-Age=${maxAge}${secureFlag}`
+    : `XSRF-TOKEN=; SameSite=Lax; Path=/; Max-Age=0${secureFlag}`;
   res.setHeader('Set-Cookie', [sessionCookie, csrfCookie]);
 }
 
