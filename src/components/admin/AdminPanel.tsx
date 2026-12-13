@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, LogOut, X } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
 import SiteImagesManager from './SiteImagesManager';
@@ -228,6 +228,8 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
   const [loginError, setLoginError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [bookings, setBookings] = useState<AdminBooking[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -529,7 +531,12 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
     setLoginError('');
     setLoggingIn(true);
     try {
-      const res = await adminLogin(email.trim(), password);
+      // iOS Safari autofill (Face ID) may populate the visible fields without
+      // triggering React's onChange, so fall back to reading the DOM values
+      // directly when the React state is empty.
+      const emailValue = email.trim() || emailRef.current?.value.trim() || '';
+      const passwordValue = password || passwordRef.current?.value || '';
+      const res = await adminLogin(emailValue, passwordValue);
       if (!res.ok) {
         setLoginError(res.error || 'Login failed.');
         return;
@@ -791,6 +798,7 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
                   name="email"
                   type="email"
                   autoComplete="username"
+                  ref={emailRef}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@company.com"
@@ -805,6 +813,7 @@ export function AdminPanel({ onClose: _onClose }: { onClose: () => void }) {
                   name="password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
+                  ref={passwordRef}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password"
