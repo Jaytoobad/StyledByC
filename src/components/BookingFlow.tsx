@@ -319,13 +319,7 @@ export function BookingFlow() {
     return result;
   }, []);
 
-  const visibleDateOptions = useMemo(
-    () =>
-      dateOptions.filter(
-        ({ date: dateOption }) => (availabilityByDate?.[dateOption]?.length ?? 0) > 0,
-      ),
-    [availabilityByDate, dateOptions],
-  );
+  const visibleDateOptions = dateOptions;
 
   useEffect(() => {
     if (!date || !calendarAvailabilityReady) {

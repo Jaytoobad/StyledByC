@@ -8,7 +8,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';
-import { sql } from 'drizzle-orm';
+import { and, gte, lt, sql } from 'drizzle-orm';
 import { eq } from 'drizzle-orm';
 import * as schema from '../../src/db/schema.ts';
 import { db } from '../../src/db/index.js';
@@ -41,6 +41,33 @@ async function seedAvailability(): Promise<{
 
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
+    const rangeEnd = new Date(today);
+    rangeEnd.setUTCDate(today.getUTCDate() + DAYS_AHEAD);
+
+    // Clean up past availability rows only; never delete future rows so admin
+    // blocks/unblocks persist across cron runs.
+    await dbx
+      .delete(schema.availability)
+      .where(sql`${schema.availability.date} < ${today}`);
+
+    // Get existing (date, startTime) pairs for the future window so we don't
+    // overwrite availability the admin has already configured.
+    const existing = await dbx
+      .select({ date: schema.availability.date, startTime: schema.availability.startTime })
+      .from(schema.availability)
+      .where(
+        and(
+          gte(schema.availability.date, today),
+          lt(schema.availability.date, rangeEnd),
+        ),
+      );
+
+    const existingKeys = new Set(
+      existing.map((e) => {
+        const d = new Date(e.date);
+        return `${d.toISOString().slice(0, 10)}|${e.startTime}`;
+      }),
+    );
 
     const rows: (typeof schema.availability.$inferInsert)[] = [];
     for (let i = 0; i < DAYS_AHEAD; i++) {
@@ -50,29 +77,25 @@ async function seedAvailability(): Promise<{
       const iso = d.toISOString().split('T')[0];
       const date = new Date(`${iso}T00:00:00Z`);
       for (let h = OPEN_HOUR; h < CLOSE_HOUR; h++) {
+        const startTime = `${String(h).padStart(2, '0')}:00`;
+        const key = `${iso}|${startTime}`;
+        if (existingKeys.has(key)) continue;
         rows.push({
           date,
-          startTime: `${String(h).padStart(2, '0')}:00`,
+          startTime,
           endTime: `${String(h + 1).padStart(2, '0')}:00`,
           isOpen: true,
         });
       }
     }
 
-    const rangeStart = today;
-    const rangeEnd = new Date(today);
-    rangeEnd.setUTCDate(today.getUTCDate() + DAYS_AHEAD);
-
-    await dbx
-      .delete(schema.availability)
-      .where(
-        sql`${schema.availability.date} >= ${rangeStart} and ${schema.availability.date} < ${rangeEnd}`,
-      );
-    await dbx.insert(schema.availability).values(rows);
+    if (rows.length > 0) {
+      await dbx.insert(schema.availability).values(rows);
+    }
 
     return {
       seeded: rows.length,
-      rangeStart: rangeStart.toISOString().slice(0, 10),
+      rangeStart: today.toISOString().slice(0, 10),
       rangeEnd: rangeEnd.toISOString().slice(0, 10),
     };
   } catch (e) {
