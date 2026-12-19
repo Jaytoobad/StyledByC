@@ -29,6 +29,17 @@ export function AdminLayout({
   const [open, setOpen] = useState(false);
   return (
     <div className="admin-shell" style={{ fontFamily: 'var(--sb-sans)' }}>
+      <header className="admin-mobile-header">
+        <div className="admin-mobile-brand">StyledByC</div>
+        <button
+          className="admin-menu-btn"
+          aria-label={open ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-expanded={open}
+          onClick={() => setOpen((p) => !p)}
+        >
+          ≡
+        </button>
+      </header>
       <aside className="admin-sidebar">
         <nav className="admin-sidebar-nav">
           {NAV.map((n) => (
