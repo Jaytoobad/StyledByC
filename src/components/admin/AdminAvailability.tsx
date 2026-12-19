@@ -168,7 +168,8 @@ export function AdminAvailability() {
           )}
           {slotTimes.map((time) => {
             const row = rowByTime(time);
-            const isOpen = row ? row.isOpen : false;
+            const hasRow = !!row;
+            const isOpen = hasRow && row.isOpen;
             return (
               <div
                 key={time}
@@ -205,7 +206,7 @@ export function AdminAvailability() {
                   className={`btn ${isOpen ? 'btn-secondary' : 'btn-primary'}`}
                   style={{ padding: '4px 10', fontSize: 12 }}
                 >
-                  {saving === time ? '…' : isOpen ? 'Block' : 'Unblock'}
+                  {saving === time ? '…' : isOpen ? 'Block' : 'Open'}
                 </button>
                 {row && (
                   <button
