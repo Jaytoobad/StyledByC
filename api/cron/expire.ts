@@ -46,21 +46,14 @@ async function seedAvailability(): Promise<{
 
     // Clean up past availability rows only; never delete future rows so admin
     // blocks/unblocks persist across cron runs.
-    await dbx
-      .delete(schema.availability)
-      .where(sql`${schema.availability.date} < ${today}`);
+    await dbx.delete(schema.availability).where(sql`${schema.availability.date} < ${today}`);
 
     // Get existing (date, startTime) pairs for the future window so we don't
     // overwrite availability the admin has already configured.
     const existing = await dbx
       .select({ date: schema.availability.date, startTime: schema.availability.startTime })
       .from(schema.availability)
-      .where(
-        and(
-          gte(schema.availability.date, today),
-          lt(schema.availability.date, rangeEnd),
-        ),
-      );
+      .where(and(gte(schema.availability.date, today), lt(schema.availability.date, rangeEnd)));
 
     const existingKeys = new Set(
       existing.map((e) => {

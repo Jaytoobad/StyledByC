@@ -314,10 +314,12 @@ export function BookingFlow() {
         AVAILABILITY_FALLBACK.openDays.includes(d.getUTCDay()) &&
         !AVAILABILITY_FALLBACK.blockedDates?.includes(dateStr);
       if (!isOpenDay) continue;
-      result.push({ date: dateStr, blocked: false });
+      const availableSlots = availabilityByDate?.[dateStr];
+      const blocked = !availableSlots || availableSlots.length === 0;
+      result.push({ date: dateStr, blocked });
     }
     return result;
-  }, []);
+  }, [availabilityByDate]);
 
   const visibleDateOptions = dateOptions;
 
@@ -1190,18 +1192,25 @@ export function BookingFlow() {
                   {!calendarAvailabilityReady ? (
                     <p className="no-slots">Checking available dates...</p>
                   ) : visibleDateOptions.length > 0 ? (
-                    visibleDateOptions.map(({ date: d }) => (
+                    visibleDateOptions.map(({ date: d, blocked }) => (
                       <button
                         key={d}
                         type="button"
-                        className={`time-chip ${date === d ? 'selected' : ''}`}
-                        onClick={() => {
-                          if (date === d) return;
-                          setDate(d);
-                          setTime('');
-                          setAvailable([]);
-                          setSelectedAvailabilityLoading(true);
-                        }}
+                        disabled={blocked}
+                        className={`time-chip ${
+                          blocked ? 'unavailable' : ''
+                        } ${date === d ? 'selected' : ''}`}
+                        onClick={
+                          blocked
+                            ? undefined
+                            : () => {
+                                if (date === d) return;
+                                setDate(d);
+                                setTime('');
+                                setAvailable([]);
+                                setSelectedAvailabilityLoading(true);
+                              }
+                        }
                         style={{ minHeight: 44, fontSize: 16 }}
                       >
                         {new Date(d + 'T00:00:00').toLocaleDateString(undefined, {
@@ -1209,6 +1218,7 @@ export function BookingFlow() {
                           month: 'short',
                           day: 'numeric',
                         })}
+                        {blocked && <span className="unavailable-label">Unavailable</span>}
                       </button>
                     ))
                   ) : (
